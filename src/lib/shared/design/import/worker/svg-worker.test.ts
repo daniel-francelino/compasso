@@ -50,6 +50,16 @@ describe("svg.worker", () => {
     });
   });
 
+  it("answers a hostile file with a typed failure, not the internal reason", () => {
+    const hostile = encodeText(
+      `<svg xmlns="http://www.w3.org/2000/svg">${"<g>".repeat(5000)}</svg>`,
+    );
+    const response = send({ id: 7, bytes: hostile });
+    expect(SvgResponseSchema.safeParse(response).success).toBe(true);
+    expect(response).toMatchObject({ id: 7, status: "failure" });
+    expect(response).not.toMatchObject({ reason: SvgFallback.Internal });
+  });
+
   it("stays silent for a request with no id", () => {
     expect(send({ bytes: new Uint8Array(1) })).toBeUndefined();
   });

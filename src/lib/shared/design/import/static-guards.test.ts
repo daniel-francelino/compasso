@@ -66,6 +66,23 @@ describe("static guards on the import module", () => {
     }
   });
 
+  it("reaches no DOM, React or UI module from svg.worker.ts through its imports", () => {
+    const seen = new Set<string>();
+    const queue = ["worker/svg.worker.ts"];
+    while (queue.length > 0) {
+      const name = queue.pop() ?? "";
+      if (seen.has(name)) continue;
+      seen.add(name);
+      const text = SOURCES.get(name);
+      if (text === undefined) continue;
+      expect(text, name).not.toMatch(/\b(document|window|self|localStorage|navigator)\./);
+      expect(text, name).not.toMatch(/from "react"|@\/(hooks|components)\//);
+      const targets = [...text.matchAll(/from "@\/lib\/shared\/design\/import\/([^"]+)"/g)];
+      for (const match of targets) queue.push(`${match[1]}.ts`);
+    }
+    expect(seen.size).toBeGreaterThan(3);
+  });
+
   it("does not import hooks, components or React in any import source", () => {
     for (const [name, text] of SOURCES) {
       expect(text, name).not.toMatch(/from "react"/);

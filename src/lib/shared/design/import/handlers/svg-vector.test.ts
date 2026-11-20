@@ -475,6 +475,30 @@ describe("parseSvgVector time budget", () => {
     expect(parseSvgVector(ICON, { now: () => 0, budgetMs: 1 }).ok).toBe(true);
   });
 
+  const BYTE_CAP = 5 * 1024 * 1024;
+  const FILLER = "<!-- x -->";
+
+  const nestedAtCap = (depth: number, inner: string): string => {
+    const head = wrap(`${"<g>".repeat(depth)}${inner}${"</g>".repeat(depth)}`);
+    const room = BYTE_CAP - head.length;
+    const padding = FILLER.repeat(Math.floor(room / FILLER.length)).padEnd(room, " ");
+    return wrap(`${"<g>".repeat(depth)}${padding}${inner}${"</g>".repeat(depth)}`);
+  };
+
+  it("times out a nested file at the byte cap while the depth stays within the cap", () => {
+    const text = nestedAtCap(30, square);
+    expect(text.length).toBe(BYTE_CAP);
+    const result = parseSvgVector(text, { now: stepping(1), budgetMs: 5 });
+    expect(reasonOf(result)).toBe(SvgFallback.Timeout);
+  });
+
+  it("ends a nested file at the byte cap with a typed reason on the real clock", () => {
+    const text = nestedAtCap(30, square.repeat(6000));
+    expect(text.length).toBe(BYTE_CAP);
+    const reason = reasonOf(parseSvgVector(text, { budgetMs: 50 }));
+    expect([SvgFallback.Timeout, SvgFallback.ParseLimit]).toContain(reason);
+  });
+
   it("times out while tokenizing a large flat file", () => {
     const result = parseSvgVector(wrap("<!-- x -->".repeat(2000)), {
       now: stepping(50),

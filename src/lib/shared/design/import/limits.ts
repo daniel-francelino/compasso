@@ -59,6 +59,7 @@ export const SVG_VECTOR_LIMITS = {
   maxUseExpansions: 200,
   maxNumber: 1_000_000,
   timeBudgetMs: 2000,
+  svgTimeoutMs: 2500,
   maxStyleChars: SVG_LIMITS.maxStyleChars,
   maxStyleRules: 2000,
   maxStyleDeclarations: 2000,

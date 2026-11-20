@@ -1,6 +1,6 @@
 import { SvgFallback, svgFailure } from "@/lib/shared/design/import/handlers/svg-vector-types";
 import type { SvgVectorResult } from "@/lib/shared/design/import/handlers/svg-vector-types";
-import { DESIGN_IMPORT_LIMITS } from "@/lib/shared/design/import/limits";
+import { SVG_VECTOR_LIMITS } from "@/lib/shared/design/import/limits";
 import { DESIGN_IMPORT_MESSAGE, IMPORT_CANCELLED } from "@/lib/shared/design/import/messages";
 import { runWorkerJob } from "@/lib/shared/design/import/worker/run-worker-job";
 import { SvgResponseSchema } from "@/lib/shared/design/import/worker/svg-protocol";
@@ -15,7 +15,7 @@ const createWorker = (): Worker =>
 export const runSvgVectorJob = (
   bytes: Uint8Array,
   signal: AbortSignal | undefined,
-  timeoutMs: number = DESIGN_IMPORT_LIMITS.workerTimeoutMs,
+  timeoutMs: number = SVG_VECTOR_LIMITS.svgTimeoutMs,
 ): Promise<SvgJobOutcome> =>
   runWorkerJob<SvgJobOutcome>({
     label: "svg worker",

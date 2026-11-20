@@ -10,6 +10,7 @@ const { DESIGN_IMPORT_MESSAGE, IMPORT_CANCELLED } =
   await import("@/lib/shared/design/import/messages");
 const { DesignImportFormat, DesignImportKind, DesignImportNoteKind } =
   await import("@/lib/shared/design/import/types");
+const { SVG_VECTOR_LIMITS } = await import("@/lib/shared/design/import/limits");
 const { runSvgVectorJob } = await import("@/lib/shared/design/import/worker/svg-client");
 const { DESIGN_LIMITS, DesignPathFillRule, DesignPathPaintKind } =
   await import("@/lib/shared/design/types");
@@ -119,10 +120,16 @@ describe("runSvgVectorJob", () => {
   });
 
   it("terminates on the watchdog and reports the timeout reason", async () => {
-    const { job, worker } = await start(undefined, 1000);
-    await vi.advanceTimersByTimeAsync(1000);
+    const { job, worker } = await start();
+    await vi.advanceTimersByTimeAsync(SVG_VECTOR_LIMITS.svgTimeoutMs - 1);
+    expect(worker.terminated).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
     expect(await job).toMatchObject({ ok: false, reason: SvgFallback.Timeout });
     expect(worker.terminated).toBe(1);
+  });
+
+  it("keeps the watchdog at the parser budget plus half a second", () => {
+    expect(SVG_VECTOR_LIMITS.svgTimeoutMs).toBe(SVG_VECTOR_LIMITS.timeBudgetMs + 500);
   });
 
   it("terminates on cancel", async () => {
@@ -243,14 +250,14 @@ describe("decodeSvgVector through the worker client", () => {
   const withClient = () => {
     const raster = vi.fn(async () => RASTER);
     const parse = (data: Uint8Array, signal: AbortSignal | undefined) =>
-      runSvgVectorJob(data, signal, 1000);
+      runSvgVectorJob(data, signal);
     return { raster, deps: { parse, raster } };
   };
 
   it("refuses a watchdog timeout with svgVectorTimeout and never falls back", async () => {
     const { deps, raster } = withClient();
     const pending = decodeSvgVector(input(), deps);
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(SVG_VECTOR_LIMITS.svgTimeoutMs);
     expect(failureMessage(await pending)).toBe(DESIGN_IMPORT_MESSAGE.svgVectorTimeout);
     expect(raster).not.toHaveBeenCalled();
     expect(lastWorker().terminated).toBe(1);

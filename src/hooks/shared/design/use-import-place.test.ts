@@ -142,4 +142,15 @@ describe("createImportPlacer", () => {
     const h = harness({ used: DESIGN_LIMITS.rasterBudgetBytes });
     expect(h.placer.image(designOf(["a"]))).not.toHaveProperty("metadata");
   });
+
+  it("places two imports in a row as one history step each with distinct ids", () => {
+    const h = harness({});
+    expect(h.placer.document(designOf(["a1", "a2"])).ok).toBe(true);
+    expect(h.placer.document(designOf(["b1"])).ok).toBe(true);
+    expect(h.addImported).toHaveBeenCalledTimes(2);
+    const idsOf = (call: number) =>
+      (h.addImported.mock.calls[call]?.[0] as { id: string }[]).map((element) => element.id);
+    expect(idsOf(0)).toEqual(["a1", "a2"]);
+    expect(idsOf(1)).toEqual(["b1"]);
+  });
 });

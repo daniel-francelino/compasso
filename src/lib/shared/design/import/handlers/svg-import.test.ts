@@ -344,3 +344,66 @@ describe("gradient and registry rules of item 5-7", () => {
     expect(svgVectorHandler.runsIn).toBe("main");
   });
 });
+
+describe("merge safety and capacity edges", () => {
+  const far = { bounds: { minX: 50, minY: 50, maxX: 60, maxY: 60 } };
+
+  it("keeps [A, B with another paint, A] as three elements", () => {
+    const other = shape({ fill: solid("00ff00"), ...far });
+    const again = shape({
+      d: "M70 0L80 0L80 10Z",
+      bounds: { minX: 70, minY: 0, maxX: 80, maxY: 10 },
+    });
+    expect(mergeShapes([shape(), other, again])).toHaveLength(3);
+  });
+
+  it("merges two shapes with equal strokes and disjoint geometry", () => {
+    const stroked = { fill: null, stroke: STROKE };
+    expect(canMerge(shape(stroked), shape({ ...stroked, ...far }))).toBe(true);
+  });
+
+  it.fails("known defect: does not merge strokes whose padded bounds overlap", () => {
+    const wide = { fill: null, stroke: { ...STROKE, width: 10 }, opacity: 0.5 };
+    const left = shape({ ...wide, bounds: { minX: 0, minY: 0, maxX: 10, maxY: 10 } });
+    const right = shape({ ...wide, bounds: { minX: 14, minY: 0, maxX: 24, maxY: 10 } });
+    expect(canMerge(left, right)).toBe(false);
+  });
+
+  it("keeps both subpaths and the union bounds when merging end to end", async () => {
+    const text = wrap(
+      '<rect x="0" y="0" width="4" height="4" fill="red"/><rect x="10" y="10" width="4" height="4" fill="red"/>',
+    );
+    const result = await decodeSvgVector(
+      inputOf(text, { page: { width: 24, height: 24 } }),
+      depsOf(),
+    );
+    expect(result.ok && result.design.elements).toHaveLength(1);
+    const [element] = result.ok ? result.design.elements : [];
+    expect(element?.kind === "path" && (element.d.match(/M/g) ?? []).length).toBe(2);
+    expect(element?.width).toBe(element?.height);
+    expect(element?.x).toBe(element?.y);
+    const scale = (element?.width ?? 0) / 14;
+    expect(element?.x).toBe(Math.round((24 - 24 * scale) / 2));
+  });
+
+  it("imports 190 elements at capacity 190 and 200, and falls back whole at 191 over 190", async () => {
+    const atCap = await decodeSvgVector(
+      inputOf(wrap(squares(190)), { capacityElements: 190 }),
+      depsOf(),
+    );
+    expect(atCap.ok && atCap.design.elements).toHaveLength(190);
+    const roomy = await decodeSvgVector(
+      inputOf(wrap(squares(190)), { capacityElements: 200 }),
+      depsOf(),
+    );
+    expect(roomy.ok && roomy.kind).toBe(DesignImportKind.Document);
+    const over = await decodeSvgVector(
+      inputOf(wrap(squares(191)), { capacityElements: 190 }),
+      depsOf(),
+    );
+    expect(over.ok && over.kind).toBe(DesignImportKind.Image);
+    expect(over.ok && over.design.notes.map((note) => note.kind)).toContain(
+      DesignImportNoteKind.VectorLimitReached,
+    );
+  });
+});

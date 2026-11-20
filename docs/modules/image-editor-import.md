@@ -1,6 +1,6 @@
 # Image editor: file import implementation plan
 
-> Implementation plan for importing design files into the image editor ([image-editor.md](image-editor.md)). Date: 2026-11-18. Status (updated 2026-11-19): **Phases A, 0, 1, 2, 3 (SVG only) and 4 are implemented and reviewed; font storage (3b) is Deferred by the owner (2026-11-19, SEC-7 unchanged); Phase 5 is GO for SVG vector only (spike 5-S1 first, document version 4 approved for `path`), AI/PDF vector deferred; Phase 6 is deferred; Phase 7 is blocked. Per-phase status and what is NOT proven: "Status by phase" at the end and [image-editor.md](image-editor.md) Implementation status. The sentence that follows is the historical state of Phase 0.** Phase A (documents) done; Phase 0 (items 0-1 to 0-17) done in code with the deviations and the NOT proven list recorded in the Phase 0 status tables below and in [image-editor.md](image-editor.md) Implementation status; item 0-16 (build and chunk check) and item 0-18 (visual check) are not done. Next phase: Phase 1 (metadata), docs first: item 1-1 registers `DesignImportColorMode`, `metadata_truncated` and the other Phase 1 names before any code.** This file holds the plan and the work items only; the rules R1 to R12, A3 to A6, the limits and the decisions live in [image-editor.md](image-editor.md) section 8h (GOLD-1, DOC-3), so values are not repeated here and 8h wins on any difference. Names marked "proposed" must be registered before code (DOC-2, GOLD-4). Owner decision 2026-11-18: accept plan recommendations, for Phases A, 0 and 1 (8h.6); the open decisions of Phases 2 to 7 still wait for the owner (DOC-5).
+> Implementation plan for importing design files into the image editor ([image-editor.md](image-editor.md)). Date: 2026-11-18. Status (updated 2026-11-19): **Phases A, 0, 1, 2, 3 (SVG only) and 4 are implemented and reviewed; font storage (3b) is Deferred by the owner (2026-11-19, SEC-7 unchanged); Phase 5 is GO for SVG vector only (document version 4 approved for `path`), AI/PDF vector deferred; Phase 5 status: items 5-0, 5-1, 5-2, 5-3, 5-6, 5-7 and the SVG parse worker are done, 5-4, 5-5, 5-8, 5-11 and 5-12 are open, 5-S2, 5-9 and 5-10 are deferred (acceptance status table after the Phase 5 criteria); Phase 6 is deferred; Phase 7 is blocked. Per-phase status and what is NOT proven: "Status by phase" at the end and [image-editor.md](image-editor.md) Implementation status. The sentence that follows is the historical state of Phase 0.** Phase A (documents) done; Phase 0 (items 0-1 to 0-17) done in code with the deviations and the NOT proven list recorded in the Phase 0 status tables below and in [image-editor.md](image-editor.md) Implementation status; item 0-16 (build and chunk check) and item 0-18 (visual check) are not done. Next phase: Phase 1 (metadata), docs first: item 1-1 registers `DesignImportColorMode`, `metadata_truncated` and the other Phase 1 names before any code.** This file holds the plan and the work items only; the rules R1 to R12, A3 to A6, the limits and the decisions live in [image-editor.md](image-editor.md) section 8h (GOLD-1, DOC-3), so values are not repeated here and 8h wins on any difference. Names marked "proposed" must be registered before code (DOC-2, GOLD-4). Owner decision 2026-11-18: accept plan recommendations, for Phases A, 0 and 1 (8h.6); the open decisions of Phases 2 to 7 still wait for the owner (DOC-5).
 
 ## Decision
 
@@ -72,6 +72,20 @@ Out: any code, any migration, any new document besides this plan (decision A6: n
 - Section 8h contains no sentence describing an unapproved point as decided (each is labeled "Proposed, awaiting decision" with the user question).
 - The ADR-14 note and the two stack rows exist; the 8g text still reads as history with pointers to 8h.
 - standards-reviewer signs off in writing before Phase 0 starts.
+
+#### Phase 5 acceptance status (2026-11-20)
+
+| Criterion | State |
+|---|---|
+| 1 | partly: schema and migration proven by unit tests and local pgTAP; restore and UI not proven |
+| 2 | proven by pgTAP (38 tests), local database only |
+| 3 | not proven: no export comparison and no owner icon set |
+| 4 | parser-level hostile tests proven; zero network requests and no execution not proven (needs a browser) |
+| 5 | proven by unit tests |
+| 6 | depends on `svgTimeoutMs`; `terminate()` stopping a runaway parse not proven in a real browser |
+| 7 | not proven: the flatten UI was not run in a browser |
+| 8 | deferred with AI/PDF vector |
+| 9 | verify the CODE-13 line counts (not re-measured here) |
 
 #### Verification commands (base.md section 11)
 `npm run check:docs` · `npm run check:consistency` · `npm run format:check` (docs are Prettier-formatted) · `git diff --stat` (scope check). Not applicable: lint/typecheck/test (no code), db commands.
@@ -1014,7 +1028,7 @@ Out:
 | 5-5 | Hit area and keyboard: no flip on `path` in v1 (flip commands disabled for `path`, 8h.7 item 8), selection of thin strokes, arrow-key behavior test | element node, tests | none | developer, ux-ui-designer | 5-4 |
 | 5-6 DONE 2026-11-19 (code, pure, not wired; see the module Implementation status). | SVG tokenizer and allowlist walker per 5-S1 outcome; style subset; gradients; transform baking | `src/lib/shared/design/import/handlers/svg-vector.ts`, `svg-xml.ts`, `svg-style.ts` | none new beyond 5-0 | developer | 5-S1, 5-3 |
 | 5-7 DONE 2026-11-19 (code; decisions in image-editor.md 8h.7 item 10; orchestration on the main thread; the parse moved to `worker/svg.worker.ts` the same day, 8h.7 item 10 (f); see the module Implementation status). | Vector import orchestration: caps, merge policy, whole-file fallback to `svg-raster` / `pdf` raster with notes, time budget, `ImportedDesign` of kind document with `path` elements, registry line in `registry.ts` (`svg` handler now offers vector first, raster fallback; one handler decision documented) | `registry.ts` (one line), `use-import-place.ts` (placement of vector results, budget check, one history step), `messages.ts` (append keys) | glossary: refusal and note sentences (vector too complex, unsupported feature fallback, time budget) | developer | 5-6 |
-| 5-8 | Security pass on SVG: threat model (XXE, entity expansion, `use` recursion, huge coordinates, path data bombs, CSS injection, `href` schemes), hostile fixtures generated in tests | tests and review notes | none | security-analyst, then test-designer | 5-6 |
+| 5-8 IN PROGRESS: parser-level review rounds 1-2 done, hostile tests and fuzz in place; browser, network and worker-termination proof NOT done | Security pass on SVG: threat model (XXE, entity expansion, `use` recursion, huge coordinates, path data bombs, CSS injection, `href` schemes), hostile fixtures generated in tests | tests and review notes | none | security-analyst, then test-designer | 5-6 |
 | 5-9 | DEFERRED (owner 2026-11-19, AI/PDF vector).  AI/PDF vector converter from the operator list with CTM, clip detection, caps, fallback | `src/lib/shared/design/import/handlers/pdf-vector.ts` (or extend `pdf.ts`), tests with PDFs built as strings in the test | none new | developer | 5-S2, 5-7 |
 | 5-10 | DEFERRED (owner 2026-11-19, AI/PDF vector).  Cut decision gate: if spike 5-S2 shows a fallback rate above 50 percent on owner files, ship 5-6 and 5-7 only and record AI/PDF vector as not delivered (open decision, not silent) | image-editor.md status | none | standards-reviewer | 5-S2 |
 | 5-11 | Tests: unit (geometry, caps, migration pgTAP), hostile inputs, document round trips (v3 read, v4 write, undo), export golden check on one fixture (manual compare), a11y of the new panel | `*.test.ts`, `supabase/tests/`, Playwright only if the project already has an editor e2e (check) | none | test-designer, test-engineer, test-reviewer | 5-4, 5-7 |
@@ -1027,7 +1041,7 @@ Out:
 3. A 6-icon fixture set (owner SVG icons, simple paths and gradients) imports as editable `path` elements, each element recolors and resizes, and the exported PNG matches the on-screen render within 1 px edge tolerance (manual compare, reported honestly).
 4. A hostile SVG (script, `onload`, external `href`, `foreignObject`, `<!DOCTYPE ... <!ENTITY`, `use` loop) never executes anything, performs zero network requests (Playwright request log or manual network panel; jsdom cannot prove this) and ends as a raster fallback or a refusal with the pt-BR message, never as a half-imported vector.
 5. An import that exceeds the element or byte cap falls back to raster for the whole file with the note; no partial vector import occurs.
-6. Time budget: an SVG at the file cap made of nested groups aborts within the time budget of 8h.7 plus a 0.5 s margin with the refusal message, and the tab stays responsive (worker terminated).
+6. Time budget: an SVG at the file cap made of nested groups aborts within `SVG_VECTOR_LIMITS.svgTimeoutMs` (8h.7 item 5: the 2 s cooperative budget plus a 0.5 s margin, enforced by terminating the worker) with the refusal message, and the tab stays responsive (worker terminated).
 7. Flatten to raster produces a raster layer of the same bounds in one undo step, and undo restores the path element.
 8. DEFERRED with AI/PDF vector (owner 2026-11-19): not part of this phase. AI and PDF files keep importing through the raster path, unchanged and covered by the existing Phase 0 and 2 tests.
 9. No file in `src` over 600 lines (CODE-13), no comments in `src` (CODE-1), no `any` (hooks), no new `eval`/`Function`.
@@ -1520,6 +1534,14 @@ The full record, deviations and the consolidated "NOT proven / not run" block ar
 | 2 (PDF pages, TIFF, AVIF, GIF, palettes) | implemented and reviewed |
 | 3 (SVG raster) | implemented and reviewed; 3b fonts: parser only, storage Deferred by the owner on 2026-11-19 (SEC-7 unchanged) |
 | 4 (Sketch) | implemented and reviewed (own worker) |
-| 5 | GO for SVG vector only (owner 2026-11-19), spike 5-S1 first, document version 4 approved for `path`; AI/PDF vector deferred; no code yet |
+| 5 | GO for SVG vector only (owner 2026-11-19), document version 4 approved for `path`; AI/PDF vector deferred. Done: 5-0, 5-1, 5-2, 5-3, 5-6, 5-7 and the SVG parse worker (watchdog `svgTimeoutMs`). Open: 5-4, 5-5, 5-8 (in progress, parser-level only), 5-11, 5-12. Deferred: 5-S2, 5-9, 5-10. Browser, network and worker-termination behavior NOT proven |
 | 6 | deferred (owner 2026-11-19), not started |
 | 7 (Figma, Canva, EPS) | blocked on the owner |
+
+#### Item 5-11 test additions (2026-11-20, test-engineer; tests only, no production change)
+
+Added: nested-group file at the byte cap with injected clock (Timeout) and real clock (Timeout or ParseLimit) in `svg-vector.test.ts`; prototype-key ids (absent `use`/`url()` targets, real `__proto__` gradient, duplicate `__proto__`) and split work-budget tests with explicit cap identity, wall-clock assertions removed, in `svg-vector-hostile.test.ts`; per-fixture floor of accepted mutations (4 percent of 400, measured minimum 19) in `svg-vector-fuzz.test.ts`; merge edge cases and the 190/191 capacity edge in `svg-import.test.ts`; two imports in a row in `use-import-place.test.ts`; flatten of a path through `replaceElement` plus history (one step, padded frame, undo returns the same element) in `rasterize.test.ts`; hostile file through the worker in `svg-worker.test.ts`; transitive import check of `svg.worker.ts` inside the import module in `static-guards.test.ts`.
+
+Known defect (recorded as `it.fails` in `svg-import.test.ts`): `canMerge` compares geometry bounds without the stroke padding, so same-paint strokes with overlapping padded bounds are merged (visible with opacity below 1).
+
+Pending (not written): `rasterizePath` with a mocked canvas and `Path2D`; v3 draft read then v4 save through the client reader; pgTAP checks that UPDATE/DELETE of a saved v3 `design_versions` row is refused; SQL contract cases for an extra key on a linear fill, null fill with null stroke, and unsorted stops; the real worker terminate and any browser behaviour stay NOT proven. The hook `useDesignEditor` itself is not rendered (no React test library); only its pure steps are covered. Build not run and e2e not written, by owner decision (resources).

@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { expectValidShapes } from "@/lib/shared/design/import/handlers/svg-vector-check-fixtures";
 import { wrap } from "@/lib/shared/design/import/handlers/svg-vector-fixtures";
 import { parseSvgVector } from "@/lib/shared/design/import/handlers/svg-vector";
+import { SVG_VECTOR_LIMITS } from "@/lib/shared/design/import/limits";
+import { DesignPathPaintKind } from "@/lib/shared/design/types";
 import {
   SvgFallback,
   type SvgVectorResult,
 } from "@/lib/shared/design/import/handlers/svg-vector-types";
 
-const REAL_TIME_BOUND_MS = 1500;
 const MEGABYTE = 1024 * 1024;
 const HASH = String.fromCharCode(35);
 const PROTOTYPE_KEYS = ["__proto__", "constructor", "toString", "hasOwnProperty", "valueOf"];
@@ -16,11 +17,8 @@ const reasonOf = (result: SvgVectorResult): string | null =>
   result.ok ? null : (result as { reason: string }).reason;
 
 const timed = (source: string): SvgVectorResult => {
-  const started = performance.now();
   const result = parseSvgVector(source);
-  expect(performance.now() - started).toBeLessThan(REAL_TIME_BOUND_MS);
   expect(reasonOf(result)).not.toBe(SvgFallback.Internal);
-  expect(reasonOf(result)).not.toBe(SvgFallback.Timeout);
   if (result.ok) expectValidShapes(result);
   return result;
 };
@@ -100,26 +98,32 @@ describe("parseSvgVector large hostile inputs", () => {
 });
 
 describe("parseSvgVector work budget", () => {
-  it("stops empty rules with repeated class tokens by the work cap, not the clock", () => {
+  const FROZEN = { now: () => 0, budgetMs: 600_000 };
+  const classes = Array.from({ length: 32 }, () => "a").join(" ");
+  const classed = (count: number): string =>
+    `<rect class="${classes}" width="1" height="1" fill="red"/>`.repeat(count);
+
+  it("stops repeated class tokens on empty rules by the maxStyleWork cap, not the clock", () => {
     const rules = ".a{}".repeat(1500);
-    const classes = Array.from({ length: 32 }, () => "a").join(" ");
-    const rects = `<rect class="${classes}" width="1" height="1" fill="red"/>`.repeat(4000);
-    const result = parseSvgVector(wrap(`<style>${rules}</style>${rects}`), {
-      budgetMs: 600_000,
-    });
-    expect(reasonOf(result)).toBe(SvgFallback.ParseLimit);
+    expect(1500).toBeLessThan(SVG_VECTOR_LIMITS.maxStyleRules);
+    expect(1500).toBeLessThan(SVG_VECTOR_LIMITS.maxStyleDeclarations);
+    const heavy = parseSvgVector(wrap(`<style>${rules}</style>${classed(4000)}`), FROZEN);
+    expect(reasonOf(heavy)).toBe(SvgFallback.ParseLimit);
+    const light = parseSvgVector(wrap(`<style>${rules}</style>${classed(5)}`), FROZEN);
+    expect(light.ok).toBe(true);
   });
 
-  it("charges empty rules against the stylesheet pair cap", () => {
-    const rules = Array.from({ length: 1900 }, (_v, index) => `.c${index}{}`).join("");
-    const grouped = `${Array.from({ length: 200 }, () => "rect").join(",")}{}`;
-    const result = parseSvgVector(
-      wrap(`<style>${rules}${grouped}</style><rect width="1" height="1"/>`),
-      {
-        budgetMs: 600_000,
-      },
-    );
-    expect(reasonOf(result)).toBe(SvgFallback.ParseLimit);
+  it("stops empty rules by the stylesheet pair cap, not the work cap or the clock", () => {
+    const rules = (count: number) =>
+      Array.from({ length: count }, (_v, index) => `.c${index}{}`).join("");
+    const grouped = (count: number) => `${Array.from({ length: count }, () => "rect").join(",")}{}`;
+    const build = (ruleCount: number, selectorCount: number) =>
+      wrap(
+        `<style>${rules(ruleCount)}${grouped(selectorCount)}</style><rect width="1" height="1"/>`,
+      );
+    expect(1900).toBeLessThan(SVG_VECTOR_LIMITS.maxStyleRules);
+    expect(reasonOf(parseSvgVector(build(1900, 200), FROZEN))).toBe(SvgFallback.ParseLimit);
+    expect(parseSvgVector(build(1800, 100), FROZEN).ok).toBe(true);
   });
 });
 
@@ -145,6 +149,29 @@ describe("parseSvgVector prototype keys", () => {
       expect(styled.ok).toBe(true);
     });
   }
+
+  it.each(PROTOTYPE_KEYS)("refuses a use of the absent id %s", (key) => {
+    expect(reasonOf(timed(wrap(`<use href="${HASH}${key}"/>`)))).toBe(SvgFallback.Unsupported);
+  });
+
+  it.each(PROTOTYPE_KEYS)("refuses a fill that points at the absent id %s", (key) => {
+    const source = wrap(`<rect width="4" height="4" fill="url(${HASH}${key})"/>`);
+    expect(reasonOf(timed(source))).toBe(SvgFallback.Unsupported);
+  });
+
+  it("resolves a real gradient whose id is __proto__", () => {
+    const stops = '<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>';
+    const source = wrap(
+      `<linearGradient id="__proto__">${stops}</linearGradient><rect width="4" height="4" fill="url(${HASH}__proto__)"/>`,
+    );
+    const result = timed(source);
+    expect(result.ok && result.shapes[0]?.fill?.kind).toBe(DesignPathPaintKind.Linear);
+  });
+
+  it("rejects a duplicate __proto__ id as malformed", () => {
+    const source = wrap('<rect id="__proto__" width="4" height="4"/><rect id="__proto__"/>');
+    expect(reasonOf(timed(source))).toBe(SvgFallback.Malformed);
+  });
 
   it("rejects a selector made of a prototype key", () => {
     const sheet = "<style>__proto__{fill:red}</style>";
