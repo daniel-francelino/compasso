@@ -10,10 +10,12 @@ import {
 import { EmptyState } from "@/components/shared/admin/empty-state";
 import { FormDialog } from "@/components/shared/admin/form-dialog";
 import { StatusBadge } from "@/components/shared/admin/status-badge";
+import { PersonAvatar } from "@/components/shared/admin/person-avatar";
 import { InviteDialog } from "@/components/shared/settings/users/invite-dialog";
 import { Button } from "@/components/shared/ui/button";
 import { Input } from "@/components/shared/ui/input";
 import { Label } from "@/components/shared/ui/label";
+import { useAvatarUrls } from "@/hooks/shared/use-avatar-urls";
 import { useDebouncedValue } from "@/hooks/shared/use-debounced-value";
 import { useServerAction } from "@/hooks/shared/use-server-action";
 import {
@@ -130,16 +132,26 @@ export function BrandMembersTab({ brandId }: { brandId: string }) {
     queryFn: async () => unwrapResult(await listBrandMembers({ data: { id: brandId } })).members,
   });
 
+  const avatars = useAvatarUrls((query.data ?? []).map((member) => member.userId));
+  const total = query.data?.length ?? 0;
+
   const canManage = can(auth, Action.Brands.ManageMembers);
   const invalidate = [QueryKey.Brands.members(brandId), QueryKey.Brands.detail(brandId)];
 
   const columns: DataTableColumn<MemberRow>[] = [
     {
       id: "name",
-      label: "Nome",
-      cell: (row) => <span className="font-medium">{row.name || "—"}</span>,
+      label: "Pessoa",
+      cell: (row) => (
+        <span className="flex items-center gap-3">
+          <PersonAvatar name={row.name || row.email} url={avatars[row.userId]} />
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{row.name || "—"}</span>
+            <span className="block truncate text-xs text-muted-foreground">{row.email || "—"}</span>
+          </span>
+        </span>
+      ),
     },
-    { id: "email", label: "E-mail", cell: (row) => row.email || "—" },
     { id: "kind", label: "Tipo", cell: (row) => profileKindLabels[row.kind] },
     {
       id: "decide",
@@ -198,18 +210,23 @@ export function BrandMembersTab({ brandId }: { brandId: string }) {
 
   return (
     <div className="space-y-4">
-      {canManage ? (
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setAdding(true)}>
-            <Plus aria-hidden="true" /> Adicionar membro
-          </Button>
-          {can(auth, Action.Invitations.Create) ? (
-            <Button variant="outline" onClick={() => setInviting(true)}>
-              <MailPlus aria-hidden="true" /> Convidar
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {query.isPending ? "" : total === 1 ? "1 pessoa" : `${total} pessoas`}
+        </p>
+        {canManage ? (
+          <div className="flex flex-wrap gap-2">
+            {can(auth, Action.Invitations.Create) ? (
+              <Button variant="outline" onClick={() => setInviting(true)}>
+                <MailPlus aria-hidden="true" /> Convidar
+              </Button>
+            ) : null}
+            <Button onClick={() => setAdding(true)}>
+              <Plus aria-hidden="true" /> Adicionar membro
             </Button>
-          ) : null}
-        </div>
-      ) : null}
+          </div>
+        ) : null}
+      </div>
       <DataTable
         caption="Membros da marca"
         rows={query.data ?? []}

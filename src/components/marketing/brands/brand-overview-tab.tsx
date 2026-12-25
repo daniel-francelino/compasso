@@ -1,3 +1,5 @@
+import { RichTextView } from "@/components/shared/admin/rich-text-view";
+import { richDocFromText } from "@/lib/shared/rich-text/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AudioLines,
@@ -111,7 +113,7 @@ export function BrandOverviewTab({ brandId }: { brandId: string }) {
               <Icon className="size-3.5" aria-hidden="true" />
               {label}
             </p>
-            <p className="whitespace-pre-wrap">{brand[key] ?? "—"}</p>
+            <RichTextView doc={richDocFromText(brand[key])} />
           </div>
         ))}
       </SectionCard>

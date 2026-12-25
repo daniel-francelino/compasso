@@ -37,7 +37,6 @@ function SettingsForm({ brand }: { brand: BrandDetail }) {
       ref={formRef}
       noValidate
       title="Dados da marca"
-      className="max-w-2xl"
       onSubmit={(event) => {
         event.preventDefault();
         void submit(
@@ -105,26 +104,37 @@ function LifecycleCard({ brand }: { brand: BrandDetail }) {
   const hasChannels = brand.channelCount > 0;
 
   return (
-    <SectionCard as="div" title="Situação da marca" className="max-w-2xl">
-      <p className="text-sm text-muted-foreground">
-        {brand.archived
-          ? "Marca arquivada: não aceita novos conteúdos. O histórico continua disponível."
-          : "Arquivar impede novos conteúdos e mantém todo o histórico."}
-      </p>
-      <div className="flex flex-wrap gap-2">
+    <SectionCard as="div" title="Situação da marca">
+      <div className="space-y-2">
+        <p className="text-sm font-medium">{brand.archived ? "Marca arquivada" : "Marca ativa"}</p>
+        <p className="text-sm text-muted-foreground">
+          {brand.archived
+            ? "Não aceita novos conteúdos. O histórico continua disponível."
+            : "Arquivar impede novos conteúdos e mantém todo o histórico."}
+        </p>
         <Button variant="outline" onClick={() => setPending("archive")}>
           {brand.archived ? <Undo2 aria-hidden="true" /> : <Archive aria-hidden="true" />}
           {brand.archived ? "Reativar marca" : "Arquivar marca"}
         </Button>
-        {can(auth, Action.Brands.Delete) ? (
-          <Button variant="outline" disabled={hasChannels} onClick={() => setPending("delete")}>
+      </div>
+      {can(auth, Action.Brands.Delete) ? (
+        <div className="space-y-2 border-t border-border pt-3">
+          <p className="text-sm font-medium">Excluir marca</p>
+          <p className="text-sm text-muted-foreground">
+            {hasChannels
+              ? "Marcas com canais não podem ser excluídas."
+              : "Não pode ser desfeito. Só vale para marcas sem histórico."}
+          </p>
+          <Button
+            variant="outline"
+            className="text-destructive hover:text-destructive"
+            disabled={hasChannels}
+            onClick={() => setPending("delete")}
+          >
             <Trash2 aria-hidden="true" />
             Excluir marca
           </Button>
-        ) : null}
-      </div>
-      {can(auth, Action.Brands.Delete) && hasChannels ? (
-        <p className="text-xs text-muted-foreground">Marcas com canais não podem ser excluídas.</p>
+        </div>
       ) : null}
       <BrandLifecycleDialogs
         archiving={pending === "archive" ? brand : null}
@@ -142,7 +152,7 @@ export function BrandSettingsTab({ brandId }: { brandId: string }) {
   if (!query.data) return <PageSkeleton rows={2} />;
   const brand = query.data;
   return (
-    <div className="space-y-6">
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <SettingsForm key={brand.version} brand={brand} />
       <LifecycleCard brand={brand} />
     </div>

@@ -139,6 +139,26 @@ export const richDocFromPlain = (text: string): RichDoc | null => {
   };
 };
 
+const serializedDocOf = (value: string): RichDoc | null => {
+  if (!value.startsWith("{")) return null;
+  try {
+    const parsed = richDocSchema.safeParse(JSON.parse(value));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+};
+
+export const richDocFromText = (value: string | null | undefined): RichDoc | null => {
+  if (!value) return null;
+  const doc = serializedDocOf(value);
+  if (doc === null) return richDocFromPlain(value.replace(/\n+/g, "\n\n"));
+  return isRichDocEmpty(doc) ? null : doc;
+};
+
+export const richDocToText = (doc: RichDoc | null): string =>
+  doc === null ? "" : JSON.stringify(doc);
+
 export const richDocFromStored = (value: unknown): RichDoc | null => {
   const rich = richDocSchema.safeParse(value);
   if (rich.success) return isRichDocEmpty(rich.data) ? null : rich.data;

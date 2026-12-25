@@ -27,6 +27,8 @@ Included: register, identity and guidelines, time zone, members and external acc
 
 Brand identity logos and guideline files come from the Media Library (`brand_identity` usages). Brand colors stored as data are **not** the Aura Creative palette tokens: they exist to inform the team and to render previews.
 
+**Positioning text (2026-12-25).** `description`, `target_audience`, `tone_of_voice`, `objectives` and `references_notes` stay `text` columns and hold a serialized rich document (the same shape as the content planning); older plain text is still read, one paragraph per line. Readers (identity, overview, portal) convert with `richDocFromText`. Each stored value is at most 4000 characters.
+
 ## Members and access
 
 A brand has members (`brand_members`):
@@ -56,10 +58,10 @@ Brand pages use the full available content width. During navigation, the current
 - **List:** cards with logo, name, client, channel count and "Arquivada". Server search, filters by client, status and channel platform, pagination. The card opens the brand; a three-dot menu opens, edits, archives or reactivates and deletes when permitted. Main action "Nova marca" (needs a client; offers to create one).
 - **Brand workspace:** the sidebar shows the brand menu (layout standard section 6): Visão geral, Conteúdos ([content.md](content.md)), Calendário ([calendar.md](calendar.md)), Biblioteca, Métricas, Feedbacks, Identidade, Canais ([channels.md](channels.md)), Membros, Configurações. There are no tabs.
 - **Overview:** pending approvals, content by status, next deadlines, recent activity, members count, channels with their status. When the person can update clients, clicking the client name opens the existing client form in a full-screen dialog; saving keeps the brand overview open.
-- **Members tab:** table of members with kind, `can_decide`, status; actions "Convidar", "Adicionar membro existente", "Alterar permissão de decisão", "Revogar". External members are shown with an "Externo" badge.
-- **Identity tab:** form with guideline fields and the logo field (picks an image of this brand from the library, or removes it; the logo is a `brand_identity` usage of its media version, so the file cannot be deleted while it is the logo).
+- **Members page:** member count with "Adicionar membro" and "Convidar", then a table with person (photo, name, e-mail), kind, `can_decide` and status; row actions to change the decision right and remove.
+- **Identity page:** logo card on top (picks an image of this brand from the library, or removes it; the logo is a `brand_identity` usage of its media version, so the file cannot be deleted while it is the logo), then one form in two columns: "Posicionamento" (about, audience, tone, objectives, references) and "Identidade visual" (colors, fonts as tags, manual link), with one save bar. The five positioning fields are rich text (the editor of the content planning); each color is a name plus the library color picker.
 - **Brand select:** wherever a person chooses a brand (filters, forms, the sidebar) the shared `BrandSelect` is used: avatar plus name in the list and in the closed field. A raw `SelectField` with brand names is not allowed.
-- **Settings page:** name, time zone, archive/reactivate and delete.
+- **Settings page:** two columns: "Dados da marca" (name, time zone) and "Situação da marca" (archive/reactivate and delete, each with its consequence).
 - **Archive:** blocks new content and new planning; keeps all history; active channels and pending approvals are listed first and must be resolved or explicitly cancelled. A brand with approved but unpublished contents warns before archiving.
 
 ## Rules
@@ -137,3 +139,5 @@ Brand logo and avatar (2026-10-19). Migration `20261019120200_brand_logo.sql` (c
 2026-10-19: Removed the global brand selector from the Marketing sidebar; brand selection stays in each screen's own filters. Validation performed: targeted ESLint, Prettier, `check:docs` and `git diff --check`. **Not tested**: browser rendering.
 
 2026-11-05: **Decision reversed, specified only.** The removal of the global brand selector (2026-10-19) is replaced by the brand selector of [../standards/admin-layout-and-standards.md](../standards/admin-layout-and-standards.md) section 6. No code changed. Validation: none run beyond reading the documents; `npm run check:docs`.
+
+2026-12-25: new layout for identity, members and settings; the five positioning fields became rich text (no migration) and colors use `FormColorPicker` of `lost-ui`. Verified: `lint`, `typecheck`, `format:check`, Vitest, `check:consistency`, `check:docs`. **Not tested**: browser and mobile layout, and reading the new text on the portal; build not run and e2e not written, by owner decision (resources).

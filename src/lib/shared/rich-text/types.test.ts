@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  richDocFromText,
+  richDocToText,
   RICH_TEXT_MAX_CHARACTERS,
   RichNodeType,
   richDocFromPlain,
@@ -70,5 +72,19 @@ describe("rich text", () => {
   it("reads a planning summary saved as a plain string", () => {
     expect(richDocFromStored("Tema\n\nMensagem")?.content).toHaveLength(2);
     expect(richDocFromStored("   ")).toBeNull();
+  });
+});
+
+describe("rich text kept in a text column", () => {
+  it("reads older plain text one paragraph per line", () => {
+    expect(richDocFromText("um\ndois")?.content).toHaveLength(2);
+    expect(richDocFromText("")).toBeNull();
+    expect(richDocFromText("{chaves soltas")?.content).toHaveLength(1);
+  });
+
+  it("reads back what it wrote", () => {
+    const doc = richDocFromText("tom leve");
+    expect(richDocFromText(richDocToText(doc))).toEqual(doc);
+    expect(richDocToText(null)).toBe("");
   });
 });

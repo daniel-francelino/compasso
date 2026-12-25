@@ -1,3 +1,5 @@
+import { RichTextView } from "@/components/shared/admin/rich-text-view";
+import { type RichDoc, richDocFromText } from "@/lib/shared/rich-text/types";
 import {
   Clock,
   ExternalLink,
@@ -19,16 +21,16 @@ import type { PortalBrandProfile } from "@/lib/portal/approvals/types";
 import type { Platform } from "@/lib/shared/enums";
 import { platformLabels } from "@/lib/shared/labels";
 
-type Detail = { icon: LucideIcon; label: string; value: string | null };
+type Detail = { icon: LucideIcon; label: string; value: RichDoc | null };
 
 const detailsOf = (brand: PortalBrandProfile): Detail[] => {
   const all: Detail[] = [
-    { icon: FileText, label: "Sobre a marca", value: brand.description },
-    { icon: UsersRound, label: "Público-alvo", value: brand.targetAudience },
-    { icon: Megaphone, label: "Tom de voz", value: brand.toneOfVoice },
-    { icon: Target, label: "Objetivos", value: brand.objectives },
+    { icon: FileText, label: "Sobre a marca", value: richDocFromText(brand.description) },
+    { icon: UsersRound, label: "Público-alvo", value: richDocFromText(brand.targetAudience) },
+    { icon: Megaphone, label: "Tom de voz", value: richDocFromText(brand.toneOfVoice) },
+    { icon: Target, label: "Objetivos", value: richDocFromText(brand.objectives) },
   ];
-  return all.filter((detail) => detail.value !== null && detail.value.trim() !== "");
+  return all.filter((detail) => detail.value !== null);
 };
 
 function ChannelList({ brand }: { brand: PortalBrandProfile }) {
@@ -109,7 +111,9 @@ export function PortalBrandHeader({ brandId }: { brandId: string }) {
               <IconTile icon={detail.icon} size="sm" />
               <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-foreground">{detail.label}</h2>
-                <p className="whitespace-pre-line text-sm text-muted-foreground">{detail.value}</p>
+                <div className="text-sm text-muted-foreground">
+                  <RichTextView doc={detail.value} />
+                </div>
               </div>
             </div>
           ))}

@@ -48,8 +48,8 @@ The descriptors live in code (`Platform` constants with format, limits and previ
 
 ## Screens and flows
 
-- **Channels tab:** active platforms appear in a compact, responsive grid of square platform cards, with one card per platform and one active profile slot per card, ordered by social usage priority: Instagram, TikTok, Facebook, YouTube, LinkedIn, X, Threads, Pinterest, then E-mail, Blog and Outro. Each card uses the platform SVG mark (`PlatformIcon`); Outro uses a neutral globe mark. Clicking a card creates or edits its single channel. The profile name is shown when present, otherwise `-`; the card has no create/edit prompt. Configured channels retain their actions menu. Only active channels are displayed on this screen; archiving removes the channel from the grid.
-- **Create/edit:** the existing sheet (`EditorSheet`) keeps profile name, URL, identifier and notes. Choosing an empty platform card supplies the platform; editing a configured card retains it. No new channel fields are introduced.
+- **Channels page** (layout of 2026-12-25): first **"Canais da marca"**, one card per registered active channel (platform mark `PlatformIcon`, platform, profile name, connection badge, actions menu and, for Instagram, a labelled "Conexão" button); clicking the card body edits it. Then **"Adicionar canal"**, one button per platform still free, shown only to who can create. Both lists follow social usage priority: Instagram, TikTok, Facebook, YouTube, LinkedIn, X, Threads, Pinterest, then E-mail, Blog and Outro.
+- **Create/edit:** the existing sheet (`EditorSheet`) keeps profile name, URL, identifier and notes. An "Adicionar canal" button supplies the platform; editing a configured card retains it. No new channel fields are introduced.
 - **Archive:** archiving blocks **new** planned items on the channel; channel rows already planned or published stay linked to it and visible; a channel with planned (not yet published) rows lists them first and requires the person to confirm or reassign them. Archived channels are hidden from this screen.
 - **Delete:** only a channel never used by any content channel row; otherwise archive.
 - When a brand is created, the screen offers "Adicionar canais agora" but it is optional.
@@ -66,7 +66,7 @@ The descriptors live in code (`Platform` constants with format, limits and previ
 
 > Authoritative schema: [../reference/data-model.md](../reference/data-model.md). Functions, actions, audit and notifications per operation: [../reference/functions.md](../reference/functions.md). Statuses and constants: [../reference/enums.md](../reference/enums.md).
 
-`channels` as in [../reference/data-model.md](../reference/data-model.md) section 4 (`unique (id, brand_id)`, partial index on active channels). The database currently permits multiple active profiles per platform; the one-active-channel-per-platform rule is enforced only by the channel grid UI.
+`channels` as in [../reference/data-model.md](../reference/data-model.md) section 4 (`unique (id, brand_id)`, partial index on active channels). The database currently permits multiple active profiles per platform; the one-active-channel-per-platform rule is enforced only by the channels screen.
 
 ## Permissions
 
@@ -87,8 +87,8 @@ External users never read channels directly; the portal receives only the platfo
 
 ## Acceptance criteria
 
-- A brand's active channel grid has exactly one card per platform; an unused platform card starts creation and a configured card opens that channel for editing.
-- The active channel grid is ordered with the most-used social platforms first and displays an SVG mark for each platform.
+- A platform appears once: as a channel card when it has an active channel, otherwise as a button that starts creation.
+- Both lists are ordered with the most-used social platforms first and display an SVG mark for each platform.
 - Archived channels do not appear in the channels screen or occupy an active platform card.
 - A content channel row cannot be planned on an archived channel or on a channel of another brand (UI and database).
 - Archiving a channel keeps the history of channel rows linked to it.
@@ -111,3 +111,5 @@ Done: active channel grid, create/edit in a sheet, handle normalization (@), dup
 2026-10-20: the profile name on a platform card now ends in an ellipsis instead of overflowing (`w-full min-w-0` on the text wrapper). Files: `src/components/marketing/channels/channels-tab.tsx`. Validation performed: ESLint, typecheck, Prettier. **Not tested**: browser layout.
 
 2026-10-26: **connection and configuration of an Instagram account in the channel** (decisions D1 and D2 of [instagram-publishing.md](instagram-publishing.md)). The Instagram card shows a connection badge and a button that opens the connection panel (account data, status, token expiry, permissions, "Testar conexão", "Reconectar", "Desconectar", and the switches "Publicar automaticamente" and "Coletar métricas"); the OAuth return page is `/admin/marketing/instagram/callback`. New action `channels.connect`. Files: `src/components/marketing/channels/{channel-connection-sheet,connection-badge,instagram-callback-page}.tsx`, `channels-tab.tsx`, `src/lib/marketing/channels/connection*.ts`. Migration `20261026100000_channel_connections.sql`. Validation performed: pgTAP `26_channel_connections` (23 assertions), typecheck, lint, build. **Not tested**: any real connection to Instagram, the panel in a browser.
+
+2026-12-25: the channels screen now shows one card per registered channel and one button per free platform. Verified: `lint`, `typecheck`, `format:check`, `check:docs`. **Not tested**: browser and mobile layout; build not run and e2e not written, by owner decision (resources).

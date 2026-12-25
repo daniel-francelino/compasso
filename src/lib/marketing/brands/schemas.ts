@@ -1,3 +1,4 @@
+import { RICH_TEXT_MAX_STORED_LENGTH } from "@/lib/shared/rich-text/types";
 import { z } from "zod";
 import { BrandMemberStatus, Platform, ProfileKind } from "@/lib/shared/enums";
 import { visualIdentitySchema } from "@/lib/shared/brands/visual-identity";
@@ -18,11 +19,31 @@ export const saveBrandSchema = z.object({
     .trim()
     .min(2, "O nome precisa ter ao menos 2 letras.")
     .max(120, "O nome é longo demais."),
-  description: z.string().trim().max(2000).optional(),
-  targetAudience: z.string().trim().max(2000).optional(),
-  toneOfVoice: z.string().trim().max(2000).optional(),
-  objectives: z.string().trim().max(2000).optional(),
-  referencesNotes: z.string().trim().max(4000).optional(),
+  description: z
+    .string()
+    .trim()
+    .max(RICH_TEXT_MAX_STORED_LENGTH, "O texto é longo demais.")
+    .optional(),
+  targetAudience: z
+    .string()
+    .trim()
+    .max(RICH_TEXT_MAX_STORED_LENGTH, "O texto é longo demais.")
+    .optional(),
+  toneOfVoice: z
+    .string()
+    .trim()
+    .max(RICH_TEXT_MAX_STORED_LENGTH, "O texto é longo demais.")
+    .optional(),
+  objectives: z
+    .string()
+    .trim()
+    .max(RICH_TEXT_MAX_STORED_LENGTH, "O texto é longo demais.")
+    .optional(),
+  referencesNotes: z
+    .string()
+    .trim()
+    .max(RICH_TEXT_MAX_STORED_LENGTH, "O texto é longo demais.")
+    .optional(),
   visualIdentity: visualIdentitySchema.optional(),
   timezone: z.string().trim().min(1, "Escolha o fuso horário.").max(60),
   expectedVersion: z.number().int().min(1).optional(),
