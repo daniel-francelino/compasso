@@ -8,13 +8,19 @@ import {
   DEFAULT_LIMITS_MB,
   DISPLAY_SIDE,
   MAX_FILES_PER_UPLOAD,
+  MAX_PIXELS,
   MediaKind,
   THUMB_SIDE,
   extensionOf,
   kindOfMime,
   mimeOfFile,
 } from "@/lib/shared/media/limits";
-import { type VideoInfo, inspectVideo, makeDerivative } from "@/lib/shared/media/resize";
+import {
+  type VideoInfo,
+  imagePixels,
+  inspectVideo,
+  makeDerivative,
+} from "@/lib/shared/media/resize";
 import {
   type UploadPlan,
   abortUpload,
@@ -48,6 +54,9 @@ export type Target = {
 };
 
 const MB = 1024 * 1024;
+const CANCELLED_MESSAGE = "Envio cancelado.";
+const TOO_MANY_PIXELS_MESSAGE =
+  "A imagem tem mais de 40 megapixels. Reduza o tamanho da foto e envie de novo.";
 
 const kindNames: Record<MediaKind, string> = {
   [MediaKind.Image]: "imagens",
@@ -134,10 +143,10 @@ const transfer = async (
   const results = await Promise.all([
     storage.upload(planned.original, file, mime, onProgress),
     planned.thumb && prepared.thumb
-      ? storage.upload(planned.thumb, prepared.thumb, "image/webp")
+      ? storage.upload(planned.thumb, prepared.thumb, prepared.thumb.type)
       : skipped,
     planned.display && prepared.display
-      ? storage.upload(planned.display, prepared.display, "image/webp")
+      ? storage.upload(planned.display, prepared.display, prepared.display.type)
       : skipped,
   ]);
   const failedStatus = firstFailedStatus(results);
@@ -162,12 +171,18 @@ export const sendUpload = async (
   item: UploadItem,
   target: Target,
   onProgress?: (fraction: number) => void,
+  signal?: AbortSignal,
 ): Promise<Outcome> => {
   const { file } = item;
   const mime = mimeOfFile(file);
   let versionId: string | null = null;
   try {
-    const prepared = await prepare(file, kindOfMime(mime));
+    const kind = kindOfMime(mime);
+    if (kind === MediaKind.Image && ((await imagePixels(file)) ?? 0) > MAX_PIXELS) {
+      return { ok: false, message: TOO_MANY_PIXELS_MESSAGE };
+    }
+    const prepared = await prepare(file, kind);
+    if (signal?.aborted) return { ok: false, message: CANCELLED_MESSAGE };
     const planned = await requestUpload({
       data: {
         scope: target.scope,
@@ -181,7 +196,16 @@ export const sendUpload = async (
     });
     if (!planned.ok) return { ok: false, message: planned.message, code: planned.code };
     versionId = planned.versionId;
-    return await transfer(planned, file, mime, prepared, onProgress);
+    const sending = transfer(planned, file, mime, prepared, onProgress);
+    if (signal === undefined) return await sending;
+    const cancelled = new Promise<Outcome>((resolve) => {
+      const stop = () => resolve({ ok: false, message: CANCELLED_MESSAGE });
+      if (signal.aborted) stop();
+      signal.addEventListener("abort", stop, { once: true });
+    });
+    const outcome = await Promise.race([sending, cancelled]);
+    if (signal.aborted) await abandon(planned.versionId);
+    return outcome;
   } catch (error) {
     logError(error);
     if (versionId !== null) await abandon(versionId);
@@ -193,6 +217,8 @@ export const useMediaUpload = (target: Target, onFinished: (items: UploadItem[])
   const [items, setItems] = useState<UploadItem[]>([]);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
+  const controller = useRef<AbortController | null>(null);
+  const [progress, setProgress] = useState(0);
 
   const patch = useCallback((id: string, change: Partial<UploadItem>) => {
     setItems((current) => current.map((item) => (item.id === id ? { ...item, ...change } : item)));
@@ -212,9 +238,13 @@ export const useMediaUpload = (target: Target, onFinished: (items: UploadItem[])
     setBusy(true);
     const finished: UploadItem[] = [];
     const queue = items.filter((item) => item.status === UploadStatus.Queued);
+    const abort = new AbortController();
+    controller.current = abort;
     for (const item of queue) {
+      if (abort.signal.aborted) break;
+      setProgress(0);
       patch(item.id, { status: UploadStatus.Uploading, message: null });
-      const outcome = await sendUpload(item, target);
+      const outcome = await sendUpload(item, target, setProgress, abort.signal);
       const next: Partial<UploadItem> = outcome.ok
         ? { status: UploadStatus.Done, assetId: outcome.assetId, versionId: outcome.versionId }
         : { status: UploadStatus.Failed, message: outcome.message };
@@ -237,6 +267,7 @@ export const useMediaUpload = (target: Target, onFinished: (items: UploadItem[])
   }, []);
 
   const clear = useCallback(() => setItems([]), []);
+  const cancel = useCallback(() => controller.current?.abort(), []);
 
-  return { items, busy, add, remove, start, retryFailed, clear };
+  return { items, busy, progress, add, remove, start, retryFailed, clear, cancel };
 };

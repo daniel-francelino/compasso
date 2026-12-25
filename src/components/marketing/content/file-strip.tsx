@@ -5,16 +5,19 @@ import {
   ArrowRight,
   FileText,
   Film,
+  GripVertical,
   Image,
   Images,
   Loader2,
   MoreVertical,
   Plus,
+  RotateCw,
   Trash2,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FieldGroup } from "@/components/shared/admin/field-group";
 import { FieldMessage } from "@/components/shared/admin/form-fields";
@@ -136,11 +139,20 @@ function SortableMediaItem({
             isDropTarget && "ring-2 ring-primary/40",
           )}
         >
-          <div
-            ref={handleRef}
-            className={cn(!disabled && "cursor-grab touch-none active:cursor-grabbing")}
-          >
-            <div className="flex items-center gap-2 pr-9 pb-2 pl-1">
+          <div>
+            <div
+              ref={handleRef}
+              className={cn(
+                "flex min-h-11 items-center gap-2 pr-11 pb-2 pl-1",
+                !disabled && "cursor-grab touch-none active:cursor-grabbing",
+              )}
+            >
+              {disabled ? null : (
+                <GripVertical
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              )}
               <KindIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
               <p className="min-w-0 flex-1 truncate text-sm font-medium" title={item.name}>
                 {item.name}
@@ -159,7 +171,7 @@ function SortableMediaItem({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="absolute top-1.5 right-1.5 size-8"
+                className="absolute top-1.5 right-1.5 size-8 pointer-coarse:size-11"
                 disabled={disabled}
                 aria-label={`Ações de ${item.name}`}
               >
@@ -220,6 +232,43 @@ function PendingItem({
   );
 }
 
+function FailedItem({
+  name,
+  message,
+  onRetry,
+  onRemove,
+}: {
+  name: string;
+  message: string | null;
+  onRetry: (() => void) | undefined;
+  onRemove: () => void;
+}) {
+  return (
+    <motion.li {...itemMotion}>
+      <div className={cn(cardClass, "space-y-2 border-destructive")}>
+        <p className="truncate pl-1 text-sm font-medium" title={name}>
+          {name}
+        </p>
+        <p role="alert" className="pl-1 text-xs text-destructive">
+          {message}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {onRetry === undefined ? null : (
+            <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+              <RotateCw aria-hidden="true" />
+              Tentar de novo
+            </Button>
+          )}
+          <Button type="button" variant="ghost" size="sm" onClick={onRemove}>
+            <X aria-hidden="true" />
+            Remover
+          </Button>
+        </div>
+      </div>
+    </motion.li>
+  );
+}
+
 function AddTile({
   disabled,
   hint,
@@ -256,7 +305,9 @@ export function FileStrip({
   error,
   maxItems,
   label = "Arquivos",
+  owner,
 }: {
+  owner: string;
   items: FileItem[];
   onChange: (items: FileItem[]) => void;
   brandId: string;
@@ -266,7 +317,6 @@ export function FileStrip({
   maxItems?: number;
   label?: string;
 }) {
-  const owner = useId();
   const auth = useAuth();
   const tray = useUploadTray();
   const [picking, setPicking] = useState(false);
@@ -282,6 +332,9 @@ export function FileStrip({
     (task) =>
       task.owner === owner &&
       (task.item.status === UploadStatus.Queued || task.item.status === UploadStatus.Uploading),
+  );
+  const failedTasks = tray.tasks.filter(
+    (task) => task.owner === owner && task.item.status === UploadStatus.Failed,
   );
   const slots = rule.max - items.length - pending.length;
   const canUpload = can(auth, Action.Media.Upload) && brandId !== "";
@@ -365,7 +418,7 @@ export function FileStrip({
     rule.max === 1 ? "arquivo" : "arquivos"
   }`;
 
-  const total = items.length + pending.length;
+  const total = items.length + pending.length + failedTasks.length;
   const excludesVideo = rule.kinds.length > 0 && !rule.kinds.includes(MediaKind.Video);
   const counter = `${items.length}/${rule.max} ${rule.max === 1 ? "arquivo" : "arquivos"}`;
 
@@ -396,6 +449,17 @@ export function FileStrip({
               name={task.item.file.name}
               progress={task.progress}
               queued={task.item.status === UploadStatus.Queued}
+            />
+          ))}
+          {failedTasks.map((task) => (
+            <FailedItem
+              key={task.id}
+              name={task.item.file.name}
+              message={task.item.message}
+              onRetry={
+                rejectionFor(task.item.file) === null ? () => tray.retry(task.id) : undefined
+              }
+              onRemove={() => tray.remove(task.id)}
             />
           ))}
         </AnimatePresence>

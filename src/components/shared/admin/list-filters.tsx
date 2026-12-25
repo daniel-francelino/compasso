@@ -99,7 +99,7 @@ export function ListFilters({
         </Tooltip>
       </TooltipProvider>
       <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] p-0">
-        <div className="max-h-[70vh] space-y-4 overflow-y-auto p-4">
+        <div className="max-h-[min(70dvh,calc(var(--radix-popover-content-available-height)-4rem))] space-y-4 overflow-y-auto p-4">
           {groups.map((group) => (
             <div key={group.id} className="space-y-1.5">
               {group.render ? (

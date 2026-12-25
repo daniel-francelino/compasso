@@ -18,7 +18,7 @@ export function EmojiPopover({
   disabled?: boolean;
 }) {
   return (
-    <Popover>
+    <Popover modal>
       <PopoverTrigger asChild>
         <Button
           type="button"

@@ -167,7 +167,7 @@ export function FeedPostDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         hideClose
-        className="left-0 top-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 items-start justify-center overflow-y-auto rounded-none border-0 bg-ink/90 p-3 sm:p-6 lg:items-center"
+        className="left-0 top-0 flex h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-none border-0 bg-ink/90 p-0 sm:p-0"
       >
         <DialogTitle className="sr-only">{request.title}</DialogTitle>
         <DialogDescription className="sr-only">
@@ -178,13 +178,15 @@ export function FeedPostDialog({
             type="button"
             variant="ghost"
             size="icon"
-            className="fixed right-3 top-3 z-10 text-ivory hover:bg-ink/40 hover:text-ivory [&_svg]:size-6"
+            className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-10 text-ivory hover:bg-ink/40 hover:text-ivory [&_svg]:size-6"
             aria-label="Fechar"
           >
             <X aria-hidden="true" />
           </Button>
         </DialogClose>
-        <InstagramDetailLayout media={mediaNode} side={side} />
+        <div className="flex min-h-0 w-full flex-1 items-start justify-center overflow-y-auto p-3 sm:p-6 lg:items-center">
+          <InstagramDetailLayout media={mediaNode} side={side} />
+        </div>
       </DialogContent>
     </Dialog>
   );

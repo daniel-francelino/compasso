@@ -21,7 +21,7 @@ export function ContentModalFooter({
   saving: boolean;
 }) {
   return (
-    <footer className="sticky bottom-0 z-20 flex items-center justify-between gap-3 border-t border-border bg-background px-4 py-3 sm:px-6">
+    <footer className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6">
       {step === EditorStep.Content ? (
         <Button
           type="button"
@@ -37,7 +37,7 @@ export function ContentModalFooter({
           Fechar
         </Button>
       )}
-      <div className="flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {step === EditorStep.Planning ? (
           <Button
             type="button"

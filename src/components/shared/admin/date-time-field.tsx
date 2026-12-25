@@ -118,7 +118,7 @@ export function DateTimeField({
           <FieldLabel htmlFor={id} tip={hintTip(label, hint)}>
             {label}
           </FieldLabel>
-          <Popover open={open} onOpenChange={setOpen}>
+          <Popover modal open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
               <Button
                 id={id}

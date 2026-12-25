@@ -101,15 +101,20 @@ export function CalendarEntryPreview({
     );
   };
 
+  const hasFinePointer = () => window.matchMedia("(pointer: fine)").matches;
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <div
         onMouseEnter={() => {
+          if (!hasFinePointer()) return;
           cancelClose();
           setOpen(true);
         }}
         onMouseLeave={scheduleClose}
-        onFocusCapture={() => setOpen(true)}
+        onFocusCapture={() => {
+          if (hasFinePointer()) setOpen(true);
+        }}
         onBlurCapture={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) scheduleClose();
         }}

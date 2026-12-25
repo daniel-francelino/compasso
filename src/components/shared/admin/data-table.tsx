@@ -271,7 +271,10 @@ export function DataTable<T>({
                 </TableHead>
               ))}
               {actions ? (
-                <TableHead scope="col" className="w-28 px-4 text-right">
+                <TableHead
+                  scope="col"
+                  className="w-28 px-4 text-right max-sm:sticky max-sm:right-0 max-sm:bg-card"
+                >
                   Ações
                 </TableHead>
               ) : null}
@@ -330,7 +333,7 @@ export function DataTable<T>({
                     </TableCell>
                   ))}
                   {actions ? (
-                    <TableCell className="px-4 text-right">
+                    <TableCell className="px-4 text-right max-sm:sticky max-sm:right-0 max-sm:bg-card">
                       <DataTableRowActions
                         row={row}
                         label={rowLabel(row)}

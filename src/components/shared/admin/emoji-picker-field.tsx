@@ -29,7 +29,7 @@ export function EmojiPickerField({
       <Label htmlFor={id}>{label}</Label>
       <div className="flex items-center gap-3">
         <div className="relative">
-          <Popover open={open} onOpenChange={setOpen}>
+          <Popover modal open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
               <button
                 id={id}
@@ -63,7 +63,7 @@ export function EmojiPickerField({
               type="button"
               aria-label="Remover emoji"
               onClick={() => onValueChange("")}
-              className="absolute -right-1 -top-1 flex size-6 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute -right-1 -top-1 flex size-6 pointer-coarse:size-9 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="size-3.5" aria-hidden="true" />
             </button>

@@ -115,6 +115,10 @@ Use the **verb + object** form for primary buttons; short verbs in row menus. On
 | Publish (site) | "Publicar" |
 | Roll back | "Restaurar esta versão" |
 | Upload | "Enviar arquivos" |
+| Finish an upload popup | "Concluir" |
+| Cancel a running upload | "Cancelar envio" (the file then shows "Envio cancelado.") |
+| Image refused before upload for its size | "A imagem tem mais de 40 megapixels. Reduza o tamanho da foto e envie de novo." |
+| Save while files are still uploading | "Espere os envios terminarem para salvar." |
 | Download | "Baixar" |
 | Open | "Abrir" |
 | Snooze | "Adiar" |

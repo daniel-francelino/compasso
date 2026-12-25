@@ -1,4 +1,13 @@
-import { CircleAlert, CircleCheck, FileUp, Loader2, X, Upload, RotateCw } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  FileUp,
+  Loader2,
+  X,
+  Upload,
+  RotateCw,
+  Check,
+} from "lucide-react";
 import { useRef } from "react";
 import { Button } from "@/components/shared/ui/button";
 import {
@@ -10,7 +19,12 @@ import {
   DialogTitle,
 } from "@/components/shared/ui/dialog";
 import { Progress } from "@/components/shared/ui/progress";
-import { type UploadItem, UploadStatus, useMediaUpload } from "@/hooks/shared/use-media-upload";
+import {
+  type UploadItem,
+  UploadStatus,
+  rejectionFor,
+  useMediaUpload,
+} from "@/hooks/shared/use-media-upload";
 import type { MediaScope } from "@/lib/shared/enums";
 import { formatBytes } from "@/lib/shared/format";
 import {
@@ -30,7 +44,9 @@ function Row({
   item,
   onRemove,
   disabled,
+  progress,
 }: {
+  progress: number;
   item: UploadItem;
   onRemove: () => void;
   disabled: boolean;
@@ -65,7 +81,7 @@ function Row({
         )}
       </div>
       {item.status === UploadStatus.Uploading ? (
-        <Progress value={undefined} aria-label="Enviando" />
+        <Progress value={Math.round(progress * 100)} aria-label={`Enviando ${item.file.name}`} />
       ) : null}
       {item.message ? (
         <p role="alert" className="text-xs text-destructive">
@@ -98,7 +114,11 @@ export function UploadDialog({
   const input = useRef<HTMLInputElement>(null);
   const upload = useMediaUpload({ scope, brandId, assetId }, onFinished);
   const queued = upload.items.filter((item) => item.status === UploadStatus.Queued).length;
-  const failed = upload.items.filter((item) => item.status === UploadStatus.Failed).length;
+  const retryable = upload.items.filter(
+    (item) => item.status === UploadStatus.Failed && rejectionFor(item.file) === null,
+  ).length;
+  const finished =
+    !upload.busy && queued === 0 && upload.items.some((item) => item.status === UploadStatus.Done);
 
   const close = (next: boolean) => {
     if (upload.busy) return;
@@ -108,7 +128,7 @@ export function UploadDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent>
+      <DialogContent hideClose={upload.busy}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileUp className="size-5 text-muted-foreground" aria-hidden="true" /> {title}
@@ -154,6 +174,7 @@ export function UploadDialog({
             <Row
               key={item.id}
               item={item}
+              progress={upload.progress}
               disabled={upload.busy}
               onRemove={() => upload.remove(item.id)}
             />
@@ -161,24 +182,39 @@ export function UploadDialog({
         </ul>
 
         <DialogFooter>
-          {failed > 0 && !upload.busy ? (
+          {retryable > 0 && !upload.busy ? (
             <Button variant="outline" onClick={upload.retryFailed}>
               <RotateCw aria-hidden="true" />
               Tentar de novo os que falharam
             </Button>
           ) : null}
-          <Button variant="outline" onClick={() => close(false)} disabled={upload.busy}>
-            <X aria-hidden="true" />
-            Fechar
-          </Button>
-          <Button
-            onClick={() => void upload.start()}
-            loading={upload.busy}
-            disabled={queued === 0 || upload.busy}
-          >
-            <Upload aria-hidden="true" />
-            Enviar {queued > 0 ? `(${queued})` : ""}
-          </Button>
+          {upload.busy ? (
+            <Button variant="outline" onClick={upload.cancel}>
+              <X aria-hidden="true" />
+              Cancelar envio
+            </Button>
+          ) : null}
+          {!upload.busy && !finished ? (
+            <Button variant="outline" onClick={() => close(false)}>
+              <X aria-hidden="true" />
+              Fechar
+            </Button>
+          ) : null}
+          {finished ? (
+            <Button onClick={() => close(false)}>
+              <Check aria-hidden="true" />
+              Concluir
+            </Button>
+          ) : (
+            <Button
+              onClick={() => void upload.start()}
+              loading={upload.busy}
+              disabled={queued === 0 || upload.busy}
+            >
+              <Upload aria-hidden="true" />
+              Enviar {queued > 0 ? `(${queued})` : ""}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

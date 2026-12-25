@@ -27,8 +27,8 @@ export function ListToolbar({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       {statusOptions && status !== undefined && onStatusChange ? (
-        <Tabs value={status} onValueChange={onStatusChange}>
-          <TabsList>
+        <Tabs className="max-w-full" value={status} onValueChange={onStatusChange}>
+          <TabsList className="max-w-full justify-start overflow-x-auto">
             {statusOptions.map((option) => (
               <TabsTrigger key={option.value} value={option.value}>
                 {option.icon ? <option.icon aria-hidden="true" /> : null}

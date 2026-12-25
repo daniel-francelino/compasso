@@ -16,6 +16,7 @@ import {
 } from "@/components/shared/ui/dialog";
 import { Input } from "@/components/shared/ui/input";
 import { Skeleton } from "@/components/shared/ui/skeleton";
+import type { UploadItem } from "@/hooks/shared/use-media-upload";
 import { useDebouncedValue } from "@/hooks/shared/use-debounced-value";
 import { Action } from "@/lib/shared/auth/actions";
 import { can } from "@/lib/shared/auth/permissions";
@@ -56,6 +57,7 @@ export function MediaPicker({
   const [selected, setSelected] = useState<MediaRow[]>([]);
   const [uploading, setUploading] = useState(false);
   const [page, setPage] = useState(1);
+  const [uploaded, setUploaded] = useState<string[]>([]);
   const debounced = useDebouncedValue(search.trim(), 300);
   const kindsKey = kinds?.join("|") ?? "all";
 
@@ -88,6 +90,17 @@ export function MediaPicker({
   const rows = query.data?.rows ?? [];
   const canUpload = can(auth, Action.Media.Upload);
 
+  useEffect(() => {
+    if (uploaded.length === 0) return;
+    const found = (query.data?.rows ?? []).filter((row) => uploaded.includes(row.id));
+    if (found.length === 0) return;
+    setSelected((current) => {
+      const added = found.filter((row) => !current.some((item) => item.id === row.id));
+      return max === 1 ? found.slice(0, 1) : [...current, ...added].slice(0, max);
+    });
+    setUploaded((current) => current.filter((id) => !found.some((row) => row.id === id)));
+  }, [uploaded, query.data, max]);
+
   const toggle = (item: MediaRow, checked: boolean) =>
     setSelected((current) => {
       if (!checked) return current.filter((row) => row.id !== item.id);
@@ -112,7 +125,9 @@ export function MediaPicker({
     onOpenChange(next);
   };
 
-  const uploadFinished = () => {
+  const uploadFinished = (items: UploadItem[]) => {
+    setUploaded(items.flatMap((item) => (item.assetId === null ? [] : [item.assetId])));
+    setSearch("");
     setPage(1);
     void query.refetch();
   };
@@ -120,7 +135,7 @@ export function MediaPicker({
   return (
     <>
       <Dialog open={open && !uploading} onOpenChange={closePicker}>
-        <DialogContent className="max-w-4xl">
+        <DialogContent className="flex max-w-4xl flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Images className="size-5 text-muted-foreground" aria-hidden="true" /> Escolher
@@ -146,7 +161,7 @@ export function MediaPicker({
               </Button>
             ) : null}
           </div>
-          <div className="max-h-[50vh] overflow-y-auto">
+          <div className="min-h-40 flex-1 overflow-y-auto">
             {query.isError ? (
               <EmptyState
                 icon={Images}
@@ -204,7 +219,7 @@ export function MediaPicker({
               disabled={query.isFetching}
             />
           ) : null}
-          <DialogFooter>
+          <DialogFooter className="flex-row justify-end">
             <Button type="button" variant="outline" onClick={() => closePicker(false)}>
               <X aria-hidden="true" />
               Cancelar

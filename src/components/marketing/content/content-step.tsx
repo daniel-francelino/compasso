@@ -23,7 +23,9 @@ export function ContentStep({
   errors,
   onPublishRow,
   onCancelRow,
+  uploadOwner,
 }: {
+  uploadOwner: string;
   draft: ContentDraft;
   channels: ChannelRow[];
   zone: string;
@@ -56,6 +58,7 @@ export function ContentStep({
       </SectionCard>
       <SectionCard title="Artes e mídias" icon={FileImage}>
         <FileStrip
+          owner={uploadOwner}
           items={values.files}
           onChange={(items) => set("files", items)}
           brandId={values.brandId}

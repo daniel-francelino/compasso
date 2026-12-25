@@ -298,7 +298,7 @@ export function PortalApprovalPage({ brandId, requestId }: { brandId: string; re
       <PortalComments itemId={request.itemId} />
       {approval.canDecide ? (
         <div
-          className="fixed inset-x-0 bottom-0 z-10 flex flex-wrap justify-end gap-2 border-t border-border bg-background p-3 sm:static sm:border-0 sm:p-0"
+          className="fixed inset-x-0 bottom-0 z-10 flex flex-wrap justify-end gap-2 border-t border-border bg-background p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:static sm:border-0 sm:p-0"
           role="group"
           aria-label="Sua decisão"
         >
@@ -323,6 +323,7 @@ export function PortalApprovalPage({ brandId, requestId }: { brandId: string; re
           </Button>
         </div>
       ) : null}
+      {approval.canDecide ? <div aria-hidden="true" className="h-20 sm:hidden" /> : null}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}

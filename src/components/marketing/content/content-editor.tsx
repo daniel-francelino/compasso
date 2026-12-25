@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Maximize2, Minimize2, RotateCcw, Save, UserCheck, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useId } from "react";
 import { toast } from "sonner";
 import { ALL_TAB } from "@/components/marketing/content/caption-section";
 import { ActivitySection } from "@/components/marketing/content/activity-section";
@@ -19,6 +19,8 @@ import { FormActions } from "@/components/shared/admin/form-actions";
 import { PageHeader } from "@/components/shared/admin/page-header";
 import { ReasonDialog } from "@/components/shared/admin/reason-dialog";
 import { StepNav } from "@/components/shared/admin/step-nav";
+import { UploadStatus } from "@/hooks/shared/use-media-upload";
+import { useUploadTray } from "@/hooks/shared/use-upload-tray";
 import { StepPanel } from "@/components/shared/admin/step-panel";
 import { EditorialStatusBadge } from "@/components/shared/content/status-badges";
 import { Alert, AlertDescription, AlertTitle } from "lost-ui/ui/alert";
@@ -129,6 +131,8 @@ export function ContentEditor({
   const [cancelling, setCancelling] = useState(false);
   const [confirmingPublish, setConfirmingPublish] = useState(false);
   const [tab, setTab] = useState(ALL_TAB);
+  const tray = useUploadTray();
+  const uploadOwner = useId();
 
   const isNew = content === undefined;
   const editorialStatus = content?.editorialStatus ?? EditorialStatus.Planning;
@@ -225,6 +229,15 @@ export function ContentEditor({
     draftPayload(values, zone, { contentId: content?.id, sourceNote, expectedVersion });
 
   async function save(forceLatest: boolean) {
+    const uploading = tray.tasks.some(
+      (task) =>
+        task.owner === uploadOwner &&
+        (task.item.status === UploadStatus.Queued || task.item.status === UploadStatus.Uploading),
+    );
+    if (uploading) {
+      toast.info("Espere os envios terminarem para salvar.");
+      return;
+    }
     const base =
       forceLatest && content !== undefined
         ? unwrapResult(await getContentItem({ data: { id: content.id } })).item.version
@@ -372,9 +385,9 @@ export function ContentEditor({
           }
         />
       )}
-      <div className={cn("space-y-6", modal && "relative flex-1 px-4 pb-6 pt-16 sm:px-6")}>
+      <div className={cn("space-y-6", modal && "relative flex-1 px-4 pb-6 pt-4 sm:px-6 sm:pt-16")}>
         {modal ? (
-          <div className="absolute right-4 top-3 z-10 flex items-center gap-1.5 sm:right-6">
+          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:absolute sm:right-6 sm:top-3 sm:z-10">
             {content ? <EditorialStatusBadge status={editorialStatus} /> : null}
             {actionsBar}
           </div>
@@ -430,6 +443,7 @@ export function ContentEditor({
             ) : null}
             {step === EditorStep.Content ? (
               <ContentStep
+                uploadOwner={uploadOwner}
                 draft={draft}
                 channels={channels}
                 zone={zone}

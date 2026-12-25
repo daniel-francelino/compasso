@@ -3,7 +3,7 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { EntryChip } from "@/components/shared/calendar/entry-chip";
 import { Button } from "@/components/shared/ui/button";
 import type { GridItem } from "@/lib/shared/calendar/grid-item";
-import { formatWeekdayShort } from "@/lib/shared/format";
+import { formatLongDate, formatWeekdayShort } from "@/lib/shared/format";
 import { addDaysToDate } from "@/lib/shared/dates";
 import { cn } from "@/lib/shared/utils";
 
@@ -69,8 +69,53 @@ export function CalendarGrid({
       ?.focus();
   }
 
-  return (
-    <div role="grid" aria-label={label} className="overflow-hidden rounded-xl border border-border">
+  const listed = days.filter(
+    (day) =>
+      month === null ||
+      (day.startsWith(month) && (day === today || items.some((item) => item.day === day))),
+  );
+
+  const list = (
+    <ul
+      aria-label={label}
+      className="divide-y divide-border rounded-xl border border-border bg-card md:hidden"
+    >
+      {listed.map((day) => (
+        <li key={day} className="space-y-2 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenDay(day)}
+              className={cn(
+                "min-h-11 cursor-pointer text-left text-sm font-medium",
+                day === today && "text-primary",
+              )}
+            >
+              {formatLongDate(day)}
+            </button>
+            {renderDayAction ? renderDayAction(day) : null}
+          </div>
+          {items
+            .filter((item) => item.day === day)
+            .map((item) => {
+              const trigger = <EntryChip item={item} onSelect={onSelect} />;
+              return (
+                <Fragment key={item.key}>
+                  {renderItem ? renderItem(item, trigger) : trigger}
+                </Fragment>
+              );
+            })}
+        </li>
+      ))}
+    </ul>
+  );
+
+  const grid = (
+    <div
+      role="grid"
+      aria-label={label}
+      className="hidden overflow-hidden rounded-xl border border-border md:block"
+    >
       <div role="row" className="grid grid-cols-7 border-b border-border bg-muted">
         {days.slice(0, 7).map((day) => (
           <div
@@ -152,5 +197,12 @@ export function CalendarGrid({
         })}
       </div>
     </div>
+  );
+
+  return (
+    <>
+      {list}
+      {grid}
+    </>
   );
 }

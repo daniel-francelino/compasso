@@ -55,7 +55,7 @@ export function EditorSheet({
           {description ? <SheetDescription>{description}</SheetDescription> : null}
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">{children}</div>
-        <SheetFooter className="shrink-0 border-t border-border px-6 py-4 sm:justify-between sm:space-x-0">
+        <SheetFooter className="shrink-0 border-t border-border px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:justify-between sm:space-x-0">
           <div>{footerStart}</div>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" onClick={onClose} disabled={busy}>

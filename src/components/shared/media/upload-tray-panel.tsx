@@ -10,7 +10,8 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useIsMobile } from "@/hooks/shared/use-mobile";
 import { IconButton } from "@/components/shared/admin/icon-button";
 import { Progress } from "@/components/shared/ui/progress";
 import { type UploadItem, UploadStatus } from "@/hooks/shared/use-media-upload";
@@ -128,11 +129,21 @@ export function UploadTrayPanel({
   onRemove: (taskId: string) => void;
   onDismiss: () => void;
 }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const mobile = useIsMobile();
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const collapsed = choice ?? mobile;
   const items = tasks.map((task) => task.item);
   const busy = items.some(
     (item) => item.status === UploadStatus.Queued || item.status === UploadStatus.Uploading,
   );
+  const succeeded = items.length > 0 && items.every((item) => item.status === UploadStatus.Done);
+
+  useEffect(() => {
+    if (!succeeded) return;
+    const timer = setTimeout(onDismiss, 4000);
+    return () => clearTimeout(timer);
+  }, [succeeded, onDismiss]);
+
   return (
     <MotionConfig reducedMotion="user">
       <AnimatePresence>
@@ -144,7 +155,7 @@ export function UploadTrayPanel({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 380, damping: 32 }}
-            className="fixed right-4 bottom-4 z-50 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
+            className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
           >
             <header className="flex items-center gap-2 border-b border-border bg-muted px-3 py-2">
               <p className="flex-1 text-sm font-medium" aria-live="polite">
@@ -153,7 +164,7 @@ export function UploadTrayPanel({
               <IconButton
                 label={collapsed ? "Mostrar envios" : "Recolher envios"}
                 icon={ChevronDown}
-                onClick={() => setCollapsed((current) => !current)}
+                onClick={() => setChoice(!collapsed)}
               />
               <IconButton
                 label="Fechar lista de envios"

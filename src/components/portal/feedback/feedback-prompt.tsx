@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FeedbackBanner } from "@/components/portal/feedback/feedback-banner";
 import { FeedbackPromptDialog } from "@/components/portal/feedback/feedback-prompt-dialog";
 import { useFeedbackPrompt } from "@/hooks/portal/use-feedback-prompt";
@@ -9,13 +9,15 @@ export function FeedbackPrompt({ brandId }: { brandId: string }) {
   const { prompt, refresh } = useFeedbackPrompt(brandId);
   const [closed, setClosed] = useState(false);
   const [openedByBanner, setOpenedByBanner] = useState(false);
+  const coversDialog = useRef<boolean | null>(null);
 
   if (prompt === null || prompt.periodMonth === null || prompt.state === FeedbackPromptState.None) {
     return null;
   }
   const period = prompt.periodMonth;
   const isBanner = prompt.state === FeedbackPromptState.Banner;
-  const open = isBanner ? openedByBanner : !closed;
+  coversDialog.current ??= document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
+  const open = isBanner ? openedByBanner : !closed && !coversDialog.current;
 
   async function later() {
     setClosed(true);

@@ -4,6 +4,7 @@ import * as React from "react";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
+import { keepOpenOnToast } from "@/lib/shared/floating-layer";
 import { cn } from "@/lib/shared/utils";
 
 const Sheet = SheetPrimitive.Root;
@@ -58,10 +59,18 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, overlayClassName, children, ...props }, ref) => (
+>(({ side = "right", className, overlayClassName, children, onInteractOutside, ...props }, ref) => (
   <SheetPortal>
     <SheetOverlay className={overlayClassName} />
-    <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
+    <SheetPrimitive.Content
+      ref={ref}
+      className={cn(sheetVariants({ side }), className)}
+      onInteractOutside={(event) => {
+        keepOpenOnToast(event);
+        onInteractOutside?.(event);
+      }}
+      {...props}
+    >
       <SheetPrimitive.Close className="absolute right-2 top-2 inline-flex items-center justify-center rounded-sm p-2 pointer-coarse:size-11 sm:right-4 sm:top-4 opacity-70 ring-offset-background cursor-pointer transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
         <X className="h-4 w-4" />
         <span className="sr-only">Fechar</span>

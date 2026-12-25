@@ -64,6 +64,7 @@ export function MultiSelectField({
       </FieldLabel>
       <div className="flex items-start gap-2">
         <Popover
+          modal
           open={open}
           onOpenChange={(next) => {
             setOpen(next);

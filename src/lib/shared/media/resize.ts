@@ -1,3 +1,32 @@
+const encode = (canvas: HTMLCanvasElement, type: string): Promise<Blob | null> =>
+  new Promise((resolve) => canvas.toBlob(resolve, type, 0.82));
+
+const encodeDerivative = async (canvas: HTMLCanvasElement): Promise<Blob | null> => {
+  const webp = await encode(canvas, "image/webp");
+  if (webp?.type === "image/webp") return webp;
+
+  const flat = document.createElement("canvas");
+  flat.width = canvas.width;
+  flat.height = canvas.height;
+  const context = flat.getContext("2d");
+  if (!context) return null;
+  context.fillStyle = "white";
+  context.fillRect(0, 0, flat.width, flat.height);
+  context.drawImage(canvas, 0, 0);
+  return encode(flat, "image/jpeg");
+};
+
+export const imagePixels = async (file: Blob): Promise<number | null> => {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const pixels = bitmap.width * bitmap.height;
+    bitmap.close();
+    return pixels;
+  } catch {
+    return null;
+  }
+};
+
 export const makeDerivative = async (file: Blob, maxSide: number): Promise<Blob | null> => {
   try {
     const bitmap = await createImageBitmap(file);
@@ -14,7 +43,7 @@ export const makeDerivative = async (file: Blob, maxSide: number): Promise<Blob 
     context.drawImage(bitmap, 0, 0, width, height);
     bitmap.close();
 
-    return await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.82));
+    return await encodeDerivative(canvas);
   } catch {
     return null;
   }
@@ -63,7 +92,7 @@ export const inspectVideo = (file: Blob, coverSide: number): Promise<VideoInfo |
         finish({ ...info, cover: null });
         return;
       }
-      canvas.toBlob((cover) => finish({ ...info, cover }), "image/webp", 0.82);
+      void encodeDerivative(canvas).then((cover) => finish({ ...info, cover }));
     };
 
     video.onerror = () => finish(null);

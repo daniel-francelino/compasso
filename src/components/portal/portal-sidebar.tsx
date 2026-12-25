@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useRouterState } from "@tanstack/react-router";
+import { useEffect } from "react";
 import {
   BarChart3,
   Bell,
@@ -23,6 +24,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/shared/ui/sidebar";
 import { useUnreadCount } from "@/hooks/shared/use-notifications";
 import { listPortalBrands } from "@/lib/portal/approvals/portal.functions";
@@ -87,6 +89,9 @@ export function PortalSidebar({ auth }: { auth: AuthState }) {
   const signOut = useSignOut();
   const avatars = useAvatarUrls([auth.profile?.id]);
   const brandId = useActiveBrandId();
+  const { setOpenMobile } = useSidebar();
+
+  useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
 
   return (
     <Sidebar>

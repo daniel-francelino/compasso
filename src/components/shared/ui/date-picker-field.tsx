@@ -59,7 +59,7 @@ export function DatePickerField({
         </Label>
         {tip && !hideLabel ? <InfoTip label={tip.label}>{tip.content}</InfoTip> : null}
       </div>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover modal open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             id={id}
