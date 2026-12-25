@@ -24,14 +24,35 @@ const read = (path) => readFileSync(path, "utf8");
 const quoted = (text, pattern) => new Set([...text.matchAll(pattern)].map((match) => match[1]));
 
 const tsActions = quoted(read("src/lib/shared/auth/actions.ts"), /"([a-z_]+\.[a-z_]+)"/g);
+const isRetiredAction = (action) => /^(design|video)\./.test(action);
+const liveActions = (actions) => new Set([...actions].filter((action) => !isRetiredAction(action)));
 const sqlActions = quoted(sql, /^\s+\('([a-z_]+\.[a-z_]+)', '[a-z_]+', '/gm);
 const usedInSql = quoted(sql, /has_action\(\s*'([a-z_]+\.[a-z_]+)'\s*\)/g);
 
-report("Actions used by has_action in SQL but missing in Action", difference(usedInSql, tsActions));
+report(
+  "Actions used by has_action in SQL but missing in Action",
+  difference(liveActions(usedInSql), tsActions),
+);
 report("Actions in Action that no migration seeds", difference(tsActions, sqlActions));
-report("Actions seeded by SQL but missing in Action", difference(sqlActions, tsActions));
+report(
+  "Actions seeded by SQL but missing in Action",
+  difference(liveActions(sqlActions), tsActions),
+);
 
-const retiredCodes = new Set(["approver_without_access", "not_designated_approver"]);
+const retiredCodes = new Set([
+  "approver_without_access",
+  "not_designated_approver",
+  "design_import_metadata_too_large",
+  "design_too_large",
+  "design_trashed",
+  "design_version_immutable",
+  "hidden_limit_reached",
+  "video_empty",
+  "video_too_large",
+  "video_too_long",
+  "video_trashed",
+  "video_version_immutable",
+]);
 const raised = new Set(
   [...quoted(sql, /raise exception '([a-z_0-9]+)'/g)].filter((code) => !retiredCodes.has(code)),
 );
@@ -104,16 +125,7 @@ const checkValues = (table, column, constant, file, definedIn = table) => {
 checkValues("profiles", "status", "ProfileStatus", "src/lib/shared/enums.ts");
 checkValues("media_shares", "status", "MediaShareStatus", "src/lib/shared/enums.ts");
 checkValues("feedback_responses", "status", "FeedbackStatus", "src/lib/shared/enums.ts");
-checkValues("designs", "preset", "DesignPreset", "src/lib/shared/design/types.ts");
-checkValues("design_exports", "format", "DesignExportFormat", "src/lib/shared/design/types.ts");
-checkValues("video_projects", "preset", "DesignPreset", "src/lib/shared/design/types.ts");
 checkValues("profiles", "kind", "ProfileKind", "src/lib/shared/enums.ts");
-checkValues(
-  "design_import_metadata",
-  "source_format",
-  "DesignImportFormat",
-  "src/lib/shared/design/import/types.ts",
-);
 checkValues("audit_events", "actor_kind", "AuditActorKind", "src/lib/shared/enums.ts");
 checkValues(
   "content_channels",
@@ -169,5 +181,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `check:consistency OK: ${tsActions.size} actions, ${raised.size} raised error codes, ${tsAudit.size} audit actions, 32 CHECK lists.`,
+  `check:consistency OK: ${tsActions.size} actions, ${raised.size} raised error codes, ${tsAudit.size} audit actions, 28 CHECK lists.`,
 );

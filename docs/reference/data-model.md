@@ -19,9 +19,6 @@
 | `publish_attempts` | instagram-publishing | yes | `content.view` + `can_access_brand` (read); written only by service functions |
 | `channel_metric_daily`, `channel_audience_snapshot`, `channel_media_index`, `content_channel_metrics`, `metric_marks`, `metric_reports` | metrics | yes | `metrics.view` + `can_access_brand` (read); external users read only through `portal_metrics_*` |
 | `feedback_responses` | feedback | yes | `feedback.view` + `can_access_brand` (read); **no policy for external roles**: they use `portal_feedback_*` only |
-| `designs`, `design_versions` | image-editor | yes | `design.view` + `can_access_brand` (read); written only by the `design_*` functions; **no policy for external roles** and no `portal_*` function |
-| `design_import_metadata` | image-editor | yes | `design.view` + `can_access_brand` (read); written only by `design_record_import`; **no policy for external roles**, no `portal_*` function, no update or delete policy |
-| `video_projects`, `video_project_versions`, `video_exports` | video-editor | yes | `video.view` + `can_access_brand` (read); written only by the `video_project_*` functions; **no policy for external roles** and no `portal_*` function |
 | `content_items`, `content_channels`, `content_revisions`, `content_revision_media`, `comments` | content | yes | `content.view`/`approvals.view` + `can_access_brand`; **no policy for external roles** |
 | `content_types`, `content_item_types` | content | yes | `content.view` (read; the catalog is per organization) and `content.view` + `can_access_brand` through the item (links); written only by `content_type_save`, `content_type_set_archived` (`content.manage_types`) and `content_item_save`; **no policy for external roles** |
 | `calendar_notes` | calendar | yes | `calendar.view` + `can_access_brand`; **no policy for external roles** |
@@ -264,38 +261,6 @@ Migration `20261105100000_feedback.sql`. Rules: [../modules/feedback.md](../modu
 
 **Policy group** `policies.feedback` in `organization_settings`: `enabled` (default true) and `openDay` (1 to 28, default 1).
 
-## 4d. Image editor (designs)
-
-Migration `20261118200000_design_hidden_storage.sql` (P6c, local only until the owner approves the push): no new table or column. Reuses `media_versions.purge_requested_at` to retire unreferenced hidden versions; new functions `design_purge_hidden_versions` and the private helper `media_hidden_in_draft` ([functions.md](functions.md)); `design_assert_media` also requires an `available` version and an asset not in the trash; the default quota in `media_request_upload` is 10240 MB again.
-
-Migration `20261118100000_design_document_v3.sql` (P4, document version 3, local only until the owner approves the push): column `media_assets.hidden` (`boolean not null default false`; true marks a layer pixel or mask file of the image editor, left out of the library listing; the default keeps every existing row visible), no new table. `designs.draft_document` and `design_versions.document` may hold version 2 or 3 (saved versions keep what was written).
-
-**Document version 4 (Phase 5 of the file import, decided 2026-11-19; migration `20261119130000_design_document_v4.sql` written and verified locally only, NOT applied to any database; the text below is the design, now implemented as described: `design_assert_document` accepts 2, 3 and 4, `design_assert_path` is new and internal, `design_upgrade_document` is unchanged, no 3 to 4 bump).** No new table, column or RLS change. The document JSON (shape in [../modules/image-editor.md](../modules/image-editor.md), 5.2a) gains the element kind `path` (`d`, `viewWidth`, `viewHeight`, `fill`, `stroke`, `fillRule`); the limits on `d` and on the data one import adds are only in that section. The migration (item 5-2, local only) replaces `design_assert_document` (accepts version 4, adds `path` to the kind list, validates each path element through the internal `design_assert_path`) (`design_upgrade_document` stays 1 to 2 to 3 with no 3 to 4 bump; drafts are NOT rewritten eagerly: a draft becomes version 4 when the client writes version 4, or by a separate later migration, DATA-12); the function checks the length, the alphabet and the command count of `d` and an allowlist of element keys; saved versions stay at the version they were written. Rollback is forward-only: once a version 4 row exists, version 4 is never dropped from the validator. Rollout order (decided by the owner's delegate, 2026-11-19): readers of versions 3 and 4 first, then the writer; a local-only migration satisfies it. Draft and version columns stay `jsonb` objects. The production push needs a separate explicit go-ahead of the owner.
-
-Migrations `20261116100000_design.sql` (phase 1) and `20261117100000_design_phases_2_3.sql` (pages, exports, usages, restore, templates). Rules: [../modules/image-editor.md](../modules/image-editor.md).
-
-**`designs`** — one row per design: `brand_id` (foreign key to `brands`), `name` (1 to 120 characters), `preset` (`DesignPreset`), `draft_document` (`jsonb` object, the working copy written by autosave; shape in the module document, section 5.2), `current_version_no` (`int`, 0 while no version was saved), `is_template` (`boolean`, default false: a template of the brand, "Modelo da marca"), `version` (optimistic locking), `trashed_at`, `created_by`, `created_at`, `updated_at` (trigger). `unique (id, brand_id)`. Indexes `(brand_id, updated_at desc)` and a trigram-free `lower(name)` index for the search.
-
-**`design_versions`** — immutable saved states: `design_id` + `brand_id` (composite foreign key to `designs (id, brand_id)`), `version_no` (`unique (design_id, version_no)`), `document` (`jsonb`), `created_by`, `created_at`. Trigger `design_versions_immutable` refuses every update and delete (`design_version_immutable`).
-
-**`design_exports`** — one row per exported page: `design_id` + `brand_id` (composite foreign key to `designs (id, brand_id)`), `version_no` (the saved version exported; composite foreign key to `design_versions (design_id, version_no)`), `page_no` (1 to 10), `format` (`DesignExportFormat`: `png`, `jpeg`), `scale` (1 or 2), `media_asset_id` (foreign key to `media_assets`), `media_version_id` (foreign key to `media_versions`, unique), `created_by`, `created_at`. Index `(design_id, page_no, created_at desc)`.
-
-The three tables: RLS on, one `select` policy (`design.view` and `can_access_brand(brand_id)`), `select` granted to `authenticated` only, no insert, update or delete grant (writes go through the `security definer` functions). Saved versions register their images in `media_usages` with the type `design_version` (`usage_ref_id` = `design_versions.id`).
-
-**`design_import_metadata`** (migration `20261119100000_design_import_metadata.sql`, local only until the owner approves the push) — append-only record of what an import read from a file, kept for a later, separately decided consumer: `design_id` + `brand_id` (composite foreign key to `designs (id, brand_id)`, `on delete cascade`), `source_format` (text, `check in ('psd', 'ai', 'pdf', 'png', 'jpeg', 'webp', 'tiff', 'avif', 'gif', 'ase', 'aco', 'gpl', 'svg', 'sketch')` since `20261119120000_design_import_metadata_formats.sql` (all 14 `DesignImportFormat` values, paired by `check:consistency`; the palette formats `aco`, `ase`, `gpl` never produce metadata and are in the list only because the check pairs every value); copied from `metadata.source.format`), `metadata` (`jsonb` object, at most 1 048 576 bytes of text; the strict shape and caps are in [../modules/image-editor.md](../modules/image-editor.md) section 8h.5), `created_by`, `created_at`. Indexes `(design_id, created_at desc)` and `(brand_id)`. RLS on, one `select` policy (`design.view` and `can_access_brand(brand_id)`), `select` granted to `authenticated` only, no insert, update or delete grant. Stored: layer names, fonts, declared colors, dimensions and source format. Not stored: text runs (the function refuses a non-empty `textRuns` until a named consumer exists), the source file name, EXIF, GPS, XMP, IPTC, ICC, document title or author, file path. Retention: rows go with their design (`on delete cascade`); `created_by` references `profiles (id)` with no `on delete` action, so deleting a profile that recorded an import is blocked; `design_record_import` keeps only the latest 20 rows per design and deletes older ones in the same transaction (the function is `security definer`; there is no delete policy); no separate retention job (decision 1-D3). The function also validates the whole shape (8h.5).
-
-## 4e. Video editor (video projects)
-
-Migration `20261117200000_video_editor.sql`. Rules: [../modules/video-editor.md](../modules/video-editor.md).
-
-**`video_projects`** — one row per project: `brand_id` (foreign key to `brands`), `name` (1 to 120 characters), `preset` (`DesignPreset`, the same three formats as the designs), `draft_document` (`jsonb` object, the working copy written by autosave; shape in the module document, section 5.2), `current_version_no` (`int`, 0 while no version was saved), `version` (optimistic locking), `trashed_at`, `created_by`, `created_at`, `updated_at` (trigger). `unique (id, brand_id)`. Indexes `(brand_id, updated_at desc)` and `lower(name)`.
-
-**`video_project_versions`** — immutable saved states: `project_id` + `brand_id` (composite foreign key to `video_projects (id, brand_id)`), `version_no` (`unique (project_id, version_no)`), `document` (`jsonb`), `duration_ms` (1 to 90000), `created_by`, `created_at`. Trigger `video_project_versions_immutable` refuses every update and delete (`video_version_immutable`).
-
-**`video_exports`** — one row per exported file: `project_id` + `brand_id` (composite foreign key to `video_projects (id, brand_id)`), `version_no` (composite foreign key to `video_project_versions (project_id, version_no)`), `media_asset_id` (foreign key to `media_assets`), `media_version_id` (foreign key to `media_versions`, unique), `created_by`, `created_at`. Index `(project_id, created_at desc)`.
-
-The three tables: RLS on, one `select` policy (`video.view` and `can_access_brand(brand_id)`), `select` granted to `authenticated` only, no insert, update or delete grant (writes go through the `security definer` functions). Saved versions register their videos and images in `media_usages` with the type `video_project_version` (`usage_ref_id` = `video_project_versions.id`).
-
 ## 5. Content, versions, comments and approvals
 
 ```sql
@@ -527,7 +492,6 @@ create table media_assets (
   size_bytes bigint not null default 0,
   version int not null default 1,
   trashed_at timestamptz,
-  hidden boolean not null default false,
   created_by uuid references profiles(id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -598,7 +562,7 @@ create table media_collection_items (
 create table media_usages (
   id uuid primary key default gen_random_uuid(),
   media_version_id uuid not null references media_versions(id) on delete restrict,
-  usage_type text not null check (usage_type in ('content_revision','site_page_revision','case_study','brand_identity','publication_evidence','profile_avatar','design_version','video_project_version')),
+  usage_type text not null check (usage_type in ('content_revision','site_page_revision','case_study','brand_identity','publication_evidence','profile_avatar')),
   usage_ref_id uuid not null,
   alt_text text,
   created_at timestamptz not null default now(),

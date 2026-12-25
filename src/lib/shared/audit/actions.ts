@@ -105,7 +105,6 @@ export const AuditAction = {
     VersionReplaced: "media.version_replaced",
     ShareCreated: "media.share_created",
     ShareRevoked: "media.share_revoked",
-    HiddenRemoved: "media.hidden_removed",
   },
   Site: {
     PagePublished: "site.page_published",
@@ -128,24 +127,6 @@ export const AuditAction = {
   Feedback: {
     Answered: "feedback.answered",
     Declined: "feedback.declined",
-  },
-  Design: {
-    Created: "design.created",
-    VersionSaved: "design.version_saved",
-    Trashed: "design.trashed",
-    Restored: "design.restored",
-    Exported: "design.exported",
-    VersionRestored: "design.version_restored",
-    TemplateChanged: "design.template_changed",
-    HiddenPurged: "design.hidden_purged",
-    ImportRecorded: "design.import_recorded",
-  },
-  Video: {
-    Created: "video.created",
-    VersionSaved: "video.version_saved",
-    Trashed: "video.trashed",
-    Restored: "video.restored",
-    Exported: "video.exported",
   },
   Audit: {
     Exported: "audit.exported",

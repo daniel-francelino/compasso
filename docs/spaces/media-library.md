@@ -8,11 +8,9 @@ Upload, organize, find and reuse images, videos and documents without repeating 
 
 Included: standalone library, upload, preview, search, tags, collections, contextual selection, usages, versions and a "where it is used" view, explicit publishing of public derivatives for the site.
 
-**Editing is not part of the library (decided 2026-11-16).** The library stays storage. Image editing lives in its own module, the image editor ([../modules/image-editor.md](../modules/image-editor.md)), which reads library files through `MediaPicker` and signed URLs and will write its exported images through the normal upload path. A design (the editable source) is a JSON document in the database, never an uploaded file, so the rule of section 7 about editable design files stands.
+**Editing is not part of the library.** The library stays storage. **The system has no image editor and no video editor (decided 2026-12-25).** Images and videos are made in external tools and uploaded here. The rule of section 7 about editable design files stands.
 
-**Video editing is not part of the library either (decided 2026-11-17).** It lives in the video editor ([../modules/video-editor.md](../modules/video-editor.md)), which reads library videos and images through `MediaPicker` and signed URLs, renders in the browser and writes the exported MP4 (H.264 + AAC) through the normal upload path. A video project is a JSON document in the database. The library still does no transcoding and no server processing.
-
-Not included in the MVP: audio files (the video editor takes music from the sound of a library video until a separate decision adds audio types), AI image generation, automatic import by URL, synchronization with external services, video transcoding, upload by clients (decision pending), sharing by link with a password.
+Not included in the MVP: audio files, AI image generation, automatic import by URL, synchronization with external services, video transcoding, upload by clients (decision pending), sharing by link with a password.
 
 ## 2. File, version and usage
 
@@ -108,7 +106,7 @@ Initial values, configured centrally (`src/lib/shared/media/limits.ts` and envir
 | Video | MP4, M4V, MOV (QuickTime, iPhone), 3GP, 3G2, WebM, MKV, AVI (decision 2026-10-27: open to as many video types as can be verified; MIME types `video/mp4`, `video/x-m4v`, `video/quicktime`, `video/3gpp`, `video/3gpp2`, `video/webm`, `video/x-matroska`, `video/x-msvideo`) | 100 MiB in the MVP | The type is resolved in the browser from `file.type` and, when that is empty or generic (common for files saved from WhatsApp or the iPhone), from the extension; the server checks the container signature (MP4/MOV family boxes, EBML for WebM/MKV, `RIFF…AVI `). The codec is **not** verified and there is no transcoding. The cover is generated in the browser when the browser can decode the file; when it cannot (for example HEVC from an iPhone in Chrome), the file is still stored, the card shows the film icon and the detail screen says the browser cannot play it and offers the original download. Instagram publishing still needs an MP4 (see [../modules/instagram-publishing.md](../modules/instagram-publishing.md)) |
 | Document | PDF | 50 MiB | No thumbnail; preview in the record; validated by the `%PDF-` header and the `%%EOF`; never used as an image |
 
-Every refusal names its cause in plain pt-BR (unsupported format with the detected extension, size above the limit with the file size and the limit, file not read, connection lost, upload link expired, storage refusal); the codes are in [../reference/error-codes.md](../reference/error-codes.md). Audio alone, SVG, HTML, executables, ZIP and editable design files are not accepted by the library. The editor's file import ([../modules/image-editor.md](../modules/image-editor.md) 8h, R1 and R3) is a separate client-side path: it reads such files in the browser and the imported file is never stored or uploaded, with one exception: a font accepted under A4/A5 (Phase 3). Only re-encoded pixel layers go through the hidden-pixel flush. Storing font files requires its own SEC-7 change (font MIME types, signature check, size cap, private bucket, opaque key) decided under base.md 9.1 in Phase 3; until then this allowlist is unchanged and no font bytes are stored. Maximum of 10 files per upload operation (several batches allowed). Replaced versions count towards storage; do not delete them to get around history preservation.
+Every refusal names its cause in plain pt-BR (unsupported format with the detected extension, size above the limit with the file size and the limit, file not read, connection lost, upload link expired, storage refusal); the codes are in [../reference/error-codes.md](../reference/error-codes.md). Audio alone, SVG, HTML, executables, ZIP and editable design files are not accepted by the library.
 
 A total quota and a per-user/period limit are configured before enabling production uploads. On reaching the quota, existing files are preserved and new uploads are refused with a clear message.
 
@@ -178,10 +176,6 @@ Viewing an image already associated inside a record requires reading that record
 - A new version of a file does not change a past revision; a file used by an approved revision cannot be overwritten or permanently deleted, even under simultaneous association.
 - Uploading a file never publishes it; a private file cannot become public by changing a visibility field.
 - Library and uploads work with their own permissions without granting editing of the origin modules.
-
-## Hidden assets (image editor)
-
-Assets with `hidden = true` are pixel and mask files of the image editor ([../modules/image-editor.md](../modules/image-editor.md)). `listMedia` excludes them; `getMedia` does not filter them, by design. `hidden` is a display flag only: RLS is unchanged and same-brand users can read them. They count in the organisation quota. Findings and the purge plan: [../audits/image-editor.md](../audits/image-editor.md).
 
 ## 14. Open decisions
 

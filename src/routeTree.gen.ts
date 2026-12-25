@@ -72,12 +72,8 @@ import { Route as AdminAppmarketingMarketingClientsNewRouteImport } from './rout
 import { Route as AdminAppmarketingMarketingContentIndexRouteImport } from './routes/admin/_app/(marketing)/marketing/content/index'
 import { Route as AdminAppmarketingMarketingContentItemIdRouteImport } from './routes/admin/_app/(marketing)/marketing/content/$itemId'
 import { Route as AdminAppmarketingMarketingContentNewRouteImport } from './routes/admin/_app/(marketing)/marketing/content/new'
-import { Route as AdminAppmarketingMarketingDesignsIndexRouteImport } from './routes/admin/_app/(marketing)/marketing/designs/index'
-import { Route as AdminAppmarketingMarketingDesignsDesignIdRouteImport } from './routes/admin/_app/(marketing)/marketing/designs/$designId'
 import { Route as AdminAppmarketingMarketingFeedbackIndexRouteImport } from './routes/admin/_app/(marketing)/marketing/feedback/index'
 import { Route as AdminAppmarketingMarketingInstagramCallbackRouteImport } from './routes/admin/_app/(marketing)/marketing/instagram/callback'
-import { Route as AdminAppmarketingMarketingVideosIndexRouteImport } from './routes/admin/_app/(marketing)/marketing/videos/index'
-import { Route as AdminAppmarketingMarketingVideosProjectIdRouteImport } from './routes/admin/_app/(marketing)/marketing/videos/$projectId'
 import { Route as PortalAppBrandsBrandIdApprovalsRequestIdRouteImport } from './routes/portal/_app/brands/$brandId/approvals/$requestId'
 import { Route as PortalAppBrandsBrandIdMetricsIndexRouteImport } from './routes/portal/_app/brands/$brandId/metrics/index'
 import { Route as PortalAppBrandsBrandIdMetricsReportIdRouteImport } from './routes/portal/_app/brands/$brandId/metrics/$reportId'
@@ -439,18 +435,6 @@ const AdminAppmarketingMarketingContentNewRoute =
     path: '/marketing/content/new',
     getParentRoute: () => AdminAppRoute,
   } as any)
-const AdminAppmarketingMarketingDesignsIndexRoute =
-  AdminAppmarketingMarketingDesignsIndexRouteImport.update({
-    id: '/(marketing)/marketing/designs/',
-    path: '/marketing/designs/',
-    getParentRoute: () => AdminAppRoute,
-  } as any)
-const AdminAppmarketingMarketingDesignsDesignIdRoute =
-  AdminAppmarketingMarketingDesignsDesignIdRouteImport.update({
-    id: '/(marketing)/marketing/designs/$designId',
-    path: '/marketing/designs/$designId',
-    getParentRoute: () => AdminAppRoute,
-  } as any)
 const AdminAppmarketingMarketingFeedbackIndexRoute =
   AdminAppmarketingMarketingFeedbackIndexRouteImport.update({
     id: '/(marketing)/marketing/feedback/',
@@ -461,18 +445,6 @@ const AdminAppmarketingMarketingInstagramCallbackRoute =
   AdminAppmarketingMarketingInstagramCallbackRouteImport.update({
     id: '/(marketing)/marketing/instagram/callback',
     path: '/marketing/instagram/callback',
-    getParentRoute: () => AdminAppRoute,
-  } as any)
-const AdminAppmarketingMarketingVideosIndexRoute =
-  AdminAppmarketingMarketingVideosIndexRouteImport.update({
-    id: '/(marketing)/marketing/videos/',
-    path: '/marketing/videos/',
-    getParentRoute: () => AdminAppRoute,
-  } as any)
-const AdminAppmarketingMarketingVideosProjectIdRoute =
-  AdminAppmarketingMarketingVideosProjectIdRouteImport.update({
-    id: '/(marketing)/marketing/videos/$projectId',
-    path: '/marketing/videos/$projectId',
     getParentRoute: () => AdminAppRoute,
   } as any)
 const PortalAppBrandsBrandIdApprovalsRequestIdRoute =
@@ -615,9 +587,7 @@ export interface FileRoutesByFullPath {
   '/admin/marketing/clients/new': typeof AdminAppmarketingMarketingClientsNewRoute
   '/admin/marketing/content/$itemId': typeof AdminAppmarketingMarketingContentItemIdRoute
   '/admin/marketing/content/new': typeof AdminAppmarketingMarketingContentNewRoute
-  '/admin/marketing/designs/$designId': typeof AdminAppmarketingMarketingDesignsDesignIdRoute
   '/admin/marketing/instagram/callback': typeof AdminAppmarketingMarketingInstagramCallbackRoute
-  '/admin/marketing/videos/$projectId': typeof AdminAppmarketingMarketingVideosProjectIdRoute
   '/portal/brands/$brandId/approvals/$requestId': typeof PortalAppBrandsBrandIdApprovalsRequestIdRoute
   '/portal/brands/$brandId/metrics/$reportId': typeof PortalAppBrandsBrandIdMetricsReportIdRoute
   '/admin/site/pages/': typeof AdminAppcmsSitePagesIndexRoute
@@ -625,9 +595,7 @@ export interface FileRoutesByFullPath {
   '/admin/marketing/calendar/': typeof AdminAppmarketingMarketingCalendarIndexRoute
   '/admin/marketing/clients/': typeof AdminAppmarketingMarketingClientsIndexRoute
   '/admin/marketing/content/': typeof AdminAppmarketingMarketingContentIndexRoute
-  '/admin/marketing/designs/': typeof AdminAppmarketingMarketingDesignsIndexRoute
   '/admin/marketing/feedback/': typeof AdminAppmarketingMarketingFeedbackIndexRoute
-  '/admin/marketing/videos/': typeof AdminAppmarketingMarketingVideosIndexRoute
   '/portal/brands/$brandId/metrics/': typeof PortalAppBrandsBrandIdMetricsIndexRoute
   '/admin/marketing/brands/$brandId/calendar': typeof AdminAppmarketingMarketingBrandsBrandIdCalendarRoute
   '/admin/marketing/brands/$brandId/channels': typeof AdminAppmarketingMarketingBrandsBrandIdChannelsRoute
@@ -696,9 +664,7 @@ export interface FileRoutesByTo {
   '/admin/marketing/clients/new': typeof AdminAppmarketingMarketingClientsNewRoute
   '/admin/marketing/content/$itemId': typeof AdminAppmarketingMarketingContentItemIdRoute
   '/admin/marketing/content/new': typeof AdminAppmarketingMarketingContentNewRoute
-  '/admin/marketing/designs/$designId': typeof AdminAppmarketingMarketingDesignsDesignIdRoute
   '/admin/marketing/instagram/callback': typeof AdminAppmarketingMarketingInstagramCallbackRoute
-  '/admin/marketing/videos/$projectId': typeof AdminAppmarketingMarketingVideosProjectIdRoute
   '/portal/brands/$brandId/approvals/$requestId': typeof PortalAppBrandsBrandIdApprovalsRequestIdRoute
   '/portal/brands/$brandId/metrics/$reportId': typeof PortalAppBrandsBrandIdMetricsReportIdRoute
   '/admin/site/pages': typeof AdminAppcmsSitePagesIndexRoute
@@ -706,9 +672,7 @@ export interface FileRoutesByTo {
   '/admin/marketing/calendar': typeof AdminAppmarketingMarketingCalendarIndexRoute
   '/admin/marketing/clients': typeof AdminAppmarketingMarketingClientsIndexRoute
   '/admin/marketing/content': typeof AdminAppmarketingMarketingContentIndexRoute
-  '/admin/marketing/designs': typeof AdminAppmarketingMarketingDesignsIndexRoute
   '/admin/marketing/feedback': typeof AdminAppmarketingMarketingFeedbackIndexRoute
-  '/admin/marketing/videos': typeof AdminAppmarketingMarketingVideosIndexRoute
   '/portal/brands/$brandId/metrics': typeof PortalAppBrandsBrandIdMetricsIndexRoute
   '/admin/marketing/brands/$brandId/calendar': typeof AdminAppmarketingMarketingBrandsBrandIdCalendarRoute
   '/admin/marketing/brands/$brandId/channels': typeof AdminAppmarketingMarketingBrandsBrandIdChannelsRoute
@@ -781,9 +745,7 @@ export interface FileRoutesById {
   '/admin/_app/(marketing)/marketing/clients/new': typeof AdminAppmarketingMarketingClientsNewRoute
   '/admin/_app/(marketing)/marketing/content/$itemId': typeof AdminAppmarketingMarketingContentItemIdRoute
   '/admin/_app/(marketing)/marketing/content/new': typeof AdminAppmarketingMarketingContentNewRoute
-  '/admin/_app/(marketing)/marketing/designs/$designId': typeof AdminAppmarketingMarketingDesignsDesignIdRoute
   '/admin/_app/(marketing)/marketing/instagram/callback': typeof AdminAppmarketingMarketingInstagramCallbackRoute
-  '/admin/_app/(marketing)/marketing/videos/$projectId': typeof AdminAppmarketingMarketingVideosProjectIdRoute
   '/portal/_app/brands/$brandId/approvals/$requestId': typeof PortalAppBrandsBrandIdApprovalsRequestIdRoute
   '/portal/_app/brands/$brandId/metrics/$reportId': typeof PortalAppBrandsBrandIdMetricsReportIdRoute
   '/admin/_app/(cms)/site/pages/': typeof AdminAppcmsSitePagesIndexRoute
@@ -791,9 +753,7 @@ export interface FileRoutesById {
   '/admin/_app/(marketing)/marketing/calendar/': typeof AdminAppmarketingMarketingCalendarIndexRoute
   '/admin/_app/(marketing)/marketing/clients/': typeof AdminAppmarketingMarketingClientsIndexRoute
   '/admin/_app/(marketing)/marketing/content/': typeof AdminAppmarketingMarketingContentIndexRoute
-  '/admin/_app/(marketing)/marketing/designs/': typeof AdminAppmarketingMarketingDesignsIndexRoute
   '/admin/_app/(marketing)/marketing/feedback/': typeof AdminAppmarketingMarketingFeedbackIndexRoute
-  '/admin/_app/(marketing)/marketing/videos/': typeof AdminAppmarketingMarketingVideosIndexRoute
   '/portal/_app/brands/$brandId/metrics/': typeof PortalAppBrandsBrandIdMetricsIndexRoute
   '/admin/_app/(marketing)/marketing/brands/$brandId/calendar': typeof AdminAppmarketingMarketingBrandsBrandIdCalendarRoute
   '/admin/_app/(marketing)/marketing/brands/$brandId/channels': typeof AdminAppmarketingMarketingBrandsBrandIdChannelsRoute
@@ -867,9 +827,7 @@ export interface FileRouteTypes {
     | '/admin/marketing/clients/new'
     | '/admin/marketing/content/$itemId'
     | '/admin/marketing/content/new'
-    | '/admin/marketing/designs/$designId'
     | '/admin/marketing/instagram/callback'
-    | '/admin/marketing/videos/$projectId'
     | '/portal/brands/$brandId/approvals/$requestId'
     | '/portal/brands/$brandId/metrics/$reportId'
     | '/admin/site/pages/'
@@ -877,9 +835,7 @@ export interface FileRouteTypes {
     | '/admin/marketing/calendar/'
     | '/admin/marketing/clients/'
     | '/admin/marketing/content/'
-    | '/admin/marketing/designs/'
     | '/admin/marketing/feedback/'
-    | '/admin/marketing/videos/'
     | '/portal/brands/$brandId/metrics/'
     | '/admin/marketing/brands/$brandId/calendar'
     | '/admin/marketing/brands/$brandId/channels'
@@ -948,9 +904,7 @@ export interface FileRouteTypes {
     | '/admin/marketing/clients/new'
     | '/admin/marketing/content/$itemId'
     | '/admin/marketing/content/new'
-    | '/admin/marketing/designs/$designId'
     | '/admin/marketing/instagram/callback'
-    | '/admin/marketing/videos/$projectId'
     | '/portal/brands/$brandId/approvals/$requestId'
     | '/portal/brands/$brandId/metrics/$reportId'
     | '/admin/site/pages'
@@ -958,9 +912,7 @@ export interface FileRouteTypes {
     | '/admin/marketing/calendar'
     | '/admin/marketing/clients'
     | '/admin/marketing/content'
-    | '/admin/marketing/designs'
     | '/admin/marketing/feedback'
-    | '/admin/marketing/videos'
     | '/portal/brands/$brandId/metrics'
     | '/admin/marketing/brands/$brandId/calendar'
     | '/admin/marketing/brands/$brandId/channels'
@@ -1032,9 +984,7 @@ export interface FileRouteTypes {
     | '/admin/_app/(marketing)/marketing/clients/new'
     | '/admin/_app/(marketing)/marketing/content/$itemId'
     | '/admin/_app/(marketing)/marketing/content/new'
-    | '/admin/_app/(marketing)/marketing/designs/$designId'
     | '/admin/_app/(marketing)/marketing/instagram/callback'
-    | '/admin/_app/(marketing)/marketing/videos/$projectId'
     | '/portal/_app/brands/$brandId/approvals/$requestId'
     | '/portal/_app/brands/$brandId/metrics/$reportId'
     | '/admin/_app/(cms)/site/pages/'
@@ -1042,9 +992,7 @@ export interface FileRouteTypes {
     | '/admin/_app/(marketing)/marketing/calendar/'
     | '/admin/_app/(marketing)/marketing/clients/'
     | '/admin/_app/(marketing)/marketing/content/'
-    | '/admin/_app/(marketing)/marketing/designs/'
     | '/admin/_app/(marketing)/marketing/feedback/'
-    | '/admin/_app/(marketing)/marketing/videos/'
     | '/portal/_app/brands/$brandId/metrics/'
     | '/admin/_app/(marketing)/marketing/brands/$brandId/calendar'
     | '/admin/_app/(marketing)/marketing/brands/$brandId/channels'
@@ -1523,20 +1471,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAppmarketingMarketingContentNewRouteImport
       parentRoute: typeof AdminAppRoute
     }
-    '/admin/_app/(marketing)/marketing/designs/': {
-      id: '/admin/_app/(marketing)/marketing/designs/'
-      path: '/marketing/designs'
-      fullPath: '/admin/marketing/designs/'
-      preLoaderRoute: typeof AdminAppmarketingMarketingDesignsIndexRouteImport
-      parentRoute: typeof AdminAppRoute
-    }
-    '/admin/_app/(marketing)/marketing/designs/$designId': {
-      id: '/admin/_app/(marketing)/marketing/designs/$designId'
-      path: '/marketing/designs/$designId'
-      fullPath: '/admin/marketing/designs/$designId'
-      preLoaderRoute: typeof AdminAppmarketingMarketingDesignsDesignIdRouteImport
-      parentRoute: typeof AdminAppRoute
-    }
     '/admin/_app/(marketing)/marketing/feedback/': {
       id: '/admin/_app/(marketing)/marketing/feedback/'
       path: '/marketing/feedback'
@@ -1549,20 +1483,6 @@ declare module '@tanstack/react-router' {
       path: '/marketing/instagram/callback'
       fullPath: '/admin/marketing/instagram/callback'
       preLoaderRoute: typeof AdminAppmarketingMarketingInstagramCallbackRouteImport
-      parentRoute: typeof AdminAppRoute
-    }
-    '/admin/_app/(marketing)/marketing/videos/': {
-      id: '/admin/_app/(marketing)/marketing/videos/'
-      path: '/marketing/videos'
-      fullPath: '/admin/marketing/videos/'
-      preLoaderRoute: typeof AdminAppmarketingMarketingVideosIndexRouteImport
-      parentRoute: typeof AdminAppRoute
-    }
-    '/admin/_app/(marketing)/marketing/videos/$projectId': {
-      id: '/admin/_app/(marketing)/marketing/videos/$projectId'
-      path: '/marketing/videos/$projectId'
-      fullPath: '/admin/marketing/videos/$projectId'
-      preLoaderRoute: typeof AdminAppmarketingMarketingVideosProjectIdRouteImport
       parentRoute: typeof AdminAppRoute
     }
     '/portal/_app/brands/$brandId/approvals/$requestId': {
@@ -1736,17 +1656,13 @@ interface AdminAppRouteChildren {
   AdminAppmarketingMarketingClientsNewRoute: typeof AdminAppmarketingMarketingClientsNewRoute
   AdminAppmarketingMarketingContentItemIdRoute: typeof AdminAppmarketingMarketingContentItemIdRoute
   AdminAppmarketingMarketingContentNewRoute: typeof AdminAppmarketingMarketingContentNewRoute
-  AdminAppmarketingMarketingDesignsDesignIdRoute: typeof AdminAppmarketingMarketingDesignsDesignIdRoute
   AdminAppmarketingMarketingInstagramCallbackRoute: typeof AdminAppmarketingMarketingInstagramCallbackRoute
-  AdminAppmarketingMarketingVideosProjectIdRoute: typeof AdminAppmarketingMarketingVideosProjectIdRoute
   AdminAppcmsSitePagesIndexRoute: typeof AdminAppcmsSitePagesIndexRoute
   AdminAppmarketingMarketingBrandsIndexRoute: typeof AdminAppmarketingMarketingBrandsIndexRoute
   AdminAppmarketingMarketingCalendarIndexRoute: typeof AdminAppmarketingMarketingCalendarIndexRoute
   AdminAppmarketingMarketingClientsIndexRoute: typeof AdminAppmarketingMarketingClientsIndexRoute
   AdminAppmarketingMarketingContentIndexRoute: typeof AdminAppmarketingMarketingContentIndexRoute
-  AdminAppmarketingMarketingDesignsIndexRoute: typeof AdminAppmarketingMarketingDesignsIndexRoute
   AdminAppmarketingMarketingFeedbackIndexRoute: typeof AdminAppmarketingMarketingFeedbackIndexRoute
-  AdminAppmarketingMarketingVideosIndexRoute: typeof AdminAppmarketingMarketingVideosIndexRoute
 }
 
 const AdminAppRouteChildren: AdminAppRouteChildren = {
@@ -1793,12 +1709,8 @@ const AdminAppRouteChildren: AdminAppRouteChildren = {
     AdminAppmarketingMarketingContentItemIdRoute,
   AdminAppmarketingMarketingContentNewRoute:
     AdminAppmarketingMarketingContentNewRoute,
-  AdminAppmarketingMarketingDesignsDesignIdRoute:
-    AdminAppmarketingMarketingDesignsDesignIdRoute,
   AdminAppmarketingMarketingInstagramCallbackRoute:
     AdminAppmarketingMarketingInstagramCallbackRoute,
-  AdminAppmarketingMarketingVideosProjectIdRoute:
-    AdminAppmarketingMarketingVideosProjectIdRoute,
   AdminAppcmsSitePagesIndexRoute: AdminAppcmsSitePagesIndexRoute,
   AdminAppmarketingMarketingBrandsIndexRoute:
     AdminAppmarketingMarketingBrandsIndexRoute,
@@ -1808,12 +1720,8 @@ const AdminAppRouteChildren: AdminAppRouteChildren = {
     AdminAppmarketingMarketingClientsIndexRoute,
   AdminAppmarketingMarketingContentIndexRoute:
     AdminAppmarketingMarketingContentIndexRoute,
-  AdminAppmarketingMarketingDesignsIndexRoute:
-    AdminAppmarketingMarketingDesignsIndexRoute,
   AdminAppmarketingMarketingFeedbackIndexRoute:
     AdminAppmarketingMarketingFeedbackIndexRoute,
-  AdminAppmarketingMarketingVideosIndexRoute:
-    AdminAppmarketingMarketingVideosIndexRoute,
 }
 
 const AdminAppRouteWithChildren = AdminAppRoute._addFileChildren(
@@ -1873,13 +1781,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

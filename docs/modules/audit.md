@@ -88,20 +88,6 @@ This table is the **registry of audit actions** (rule: one row per action; `Audi
 | `metrics_report.withdrawn` | `metrics_report` | `metrics_report_withdraw` |
 | `feedback.answered` | `feedback_response` | `portal_feedback_submit` (metadata: the month and the overall score; never the comments) |
 | `feedback.declined` | `feedback_response` | `portal_feedback_decline` (metadata: the month) |
-| `design.created` | `design` | `design_create` (metadata: the preset) |
-| `design.version_saved` | `design` | `design_save_version` (metadata: the version number) |
-| `design.trashed` | `design` | `design_set_trashed` |
-| `design.restored` | `design` | `design_set_trashed` |
-| `design.hidden_purged` | `design` | `design_purge_hidden_versions` (metadata: number of versions queued for purge) |
-| `design.import_recorded` | `design` | `design_record_import` (metadata: the source format and the layer count; never file text) |
-| `design.exported` | `design` | `design_record_export` (metadata: the version number, the page number and the format) |
-| `design.version_restored` | `design` | `design_restore_version` (metadata: the version number) |
-| `design.template_changed` | `design` | `design_set_template` (metadata: the new flag) |
-| `video.created` | `video_project` | `video_project_create` (metadata: the preset) |
-| `video.version_saved` | `video_project` | `video_project_save_version` (metadata: the version number and the duration in ms) |
-| `video.trashed` | `video_project` | `video_project_set_trashed` |
-| `video.restored` | `video_project` | `video_project_set_trashed` |
-| `video.exported` | `video_project` | `video_project_record_export` (metadata: the version number) |
 | `content_channel.cancelled` | `content_channel` | `content_channel_cancel` |
 | `calendar_note.created` | `calendar_note` | `calendar_note_save` (metadata: `kind`, `client_visible`) |
 | `calendar_note.updated` | `calendar_note` | `calendar_note_save` |
@@ -127,7 +113,6 @@ This table is the **registry of audit actions** (rule: one row per action; `Audi
 | `media.published` | `media_version` | `media_publish_derivative` |
 | `media.unpublished` | `media_version` | `media_withdraw_derivative` |
 | `media.deleted_permanently` | `media_asset` | `media_delete_permanently` |
-| `media.hidden_removed` | `media_asset` | `media_set_trashed` (trash) and `media_delete_permanently` when the asset is a hidden layer file of the image editor (metadata: the step, trashed or deleted, and the number of versions) |
 | `media.version_replaced` | `media_asset` | `media_replace_version` |
 | `media.share_created` | `media_share` | `media_share_create` |
 | `media.share_revoked` | `media_share` | `media_share_revoke` |

@@ -121,7 +121,7 @@ All are `security definer` with a fixed `search_path`; `execute` is revoked from
 | `approver_options(p_brand)` (the approvers of the brand, who are asked when a content is sent) | `listApproverOptions` | `content.submit` + brand | — | — | `not_found` |
 | `profile_set_avatar(p_version)` | `setAvatar` | approved profile (own photo only) | — (personal preference, not audited) | — | `avatar_invalid`, `denied` |
 | `person_avatar_keys(p_ids uuid[])` (the server signs the thumbnails) | `getAvatarUrls` | approved profile; sees self, owners and people who share a brand | — | — | `denied` |
-| `media_request_upload` / `media_confirm_upload` with scope `profile` | `requestUpload` (optional `hidden`), `confirmUpload` | approved profile (no `media.upload`); own photo only | — | — | `upload_type_not_allowed`, `upload_too_large` |
+| `media_request_upload` / `media_confirm_upload` with scope `profile` | `requestUpload`, `confirmUpload` | approved profile (no `media.upload`); own photo only | — | — | `upload_type_not_allowed`, `upload_too_large` |
 | `person_names(p_ids uuid[])` | (internal helper `personNames`, not a server function) | `content.view` or `approvals.view` | — | — | `denied` |
 | (typed query) | `listAssigneeOptions` | `content.view` + brand | — | — | `not_found` |
 | typed queries | `listContentItems`, `getContentItem`, `listBoard`, `listApprovals`, `getApprovalRequest` | `content.view` / `approvals.view` | — | — | `not_found` |
@@ -171,11 +171,11 @@ All: `security definer`, require `has_action('portal.view')` and an active exter
 
 | SQL function | Server function / route | Act. | Audit | Errors |
 |---|---|---|---|---|
-| `media_request_upload(p_scope, p_brand, p_filename, p_size, p_mime, p_idempotency_key, p_asset default null, p_hidden default false)` (`p_hidden` true marks a layer file of the image editor as hidden from the library: brand scope, needs `design.update` too; with `p_asset`, a hidden asset created by the caller gets a new version with `design.update` only (no `media.update`), any other case still needs `media.update`; refuses with `hidden_limit_reached` at 300 live hidden versions per user and brand; default quota 10240 MB; accepts the MIME types of [../spaces/media-library.md](../spaces/media-library.md) section 7) | `requestUpload` (then signs the PUT URLs) | `media.upload` (+ brand link; `site.view` for the site scope) | — | `upload_too_large`, `upload_type_not_allowed`, `quota_exceeded`, `hidden_limit_reached`, `storage_unavailable` |
+| `media_request_upload(p_scope, p_brand, p_filename, p_size, p_mime, p_idempotency_key, p_asset default null)` (default quota 10240 MB; accepts the MIME types of [../spaces/media-library.md](../spaces/media-library.md) section 7) | `requestUpload` (then signs the PUT URLs) | `media.upload` (+ brand link; `site.view` for the site scope) | — | `upload_too_large`, `upload_type_not_allowed`, `quota_exceeded`, `storage_unavailable` |
 | `media_confirm_upload(p_version, p_checksum, p_width, p_height, p_duration, p_derivative_bytes default 0)` | `confirmUpload` (stat → range read → validates → calls the RPC) | `media.upload` | — | `upload_size_mismatch`, `upload_content_mismatch`, `upload_video_invalid`, `upload_not_received`, `media_not_available` |
 | `media_update(p_asset jsonb)` | `updateMedia` | `media.update` | — | `conflict` |
-| `media_set_trashed(p_asset, p_trashed)` | `trashMedia` | `media.delete` | `media.hidden_removed` (hidden assets only) | — | `media_in_use` (also a hidden asset still referenced by a design draft of the brand) |
-| `media_delete_permanently(p_asset)` | `deleteMediaPermanently` | `media.delete` | `media.deleted_permanently`, `media.hidden_removed` (hidden assets only) | `media_in_use` (also a hidden asset still referenced by a design draft of the brand) |
+| `media_set_trashed(p_asset, p_trashed)` | `trashMedia` | `media.delete` | — | — | `media_in_use` |
+| `media_delete_permanently(p_asset)` | `deleteMediaPermanently` | `media.delete` | `media.deleted_permanently` | `media_in_use` |
 | `media_replace_version(p_asset, p_version)` | `replaceMediaVersion` | `media.update` + `media.upload` | `media.version_replaced` | `conflict` |
 | `media_publish_derivative(p_version)` | `publishMedia` | `media.publish` | `media.published` | `media_not_available` |
 | `media_withdraw_derivative(p_version)` | `withdrawMedia` | `media.publish` | `media.unpublished` | `media_in_use` |
@@ -188,7 +188,7 @@ All: `security definer`, require `has_action('portal.view')` and an active exter
 | `media_expire_sessions()` (service role only; returns the keys of abandoned uploads) | cron route `/api/cron/media-cleanup` | `CRON_SECRET` | — | — |
 | `media_storage_keys()` | `checkStorage` ("Verificar com o bucket": compares the bucket listing with the keys) | `media.delete` | — | `storage_unavailable` |
 | `media_policy_mb(p_name, p_default)`, `media_version_in_use(p_version)`, `media_assert_asset_access(p_asset)`, `can_view_media_asset(p_asset)` | — | internal helpers (`media_version_in_use` is redefined by the content migration to include `content_revision_media`) | — | — |
-| — | `listMedia` (excludes hidden assets), `getMedia` (not filtered by design: `hidden` is a display flag), `listCollections` | `media.view` | — | `not_found` |
+| — | `listMedia`, `getMedia`, `listCollections` | `media.view` | — | `not_found` |
 | — | `signMediaUrls` (authorizes then signs) | `media.view` (+ brand link) or portal | — | `denied`, `storage_unavailable` |
 | — | server route `/api/cron/media-cleanup` | `CRON_SECRET` | — | — |
 
@@ -301,44 +301,6 @@ The client side (`portal_feedback_*`) is in section 5. Manager side:
 | `feedback_list(p_brand, p_period, p_status, p_attention, p_page, p_page_size)` | `listFeedback` | `feedback.view` + brand link | — | — | `invalid_input`, `not_found` |
 | `feedback_summary(p_brand, p_period)` | `getFeedbackSummary` | `feedback.view` + brand link | — | — | `invalid_input`, `not_found` |
 | `feedback_policy_enabled`, `feedback_policy_open_day`, `feedback_brand_has_work`, `feedback_brand_asked`, `feedback_period_for`, `feedback_member_eligible`, `feedback_expected`, `feedback_score`, `feedback_text`, `feedback_lock_row`; trigger `feedback_responses_guard` | — | internal | — | — | `feedback_not_open`, `feedback_already_answered`, `invalid_input` |
-
-## 9d. Image editor (module: image-editor)
-
-Server functions in `lib/shared/design/design.functions.ts`. The list and the detail read the tables with the caller's client (RLS).
-
-| SQL function | Server function | Act. | Audit | Notif. | Errors |
-|---|---|---|---|---|---|
-| — (select on `designs`; `listDesigns` also reads `design_exports` for the thumbnail of page 1) | `listDesigns`, `getDesign` | `design.view` + brand link | — | — | `not_found` |
-| `design_create(p_brand, p_name, p_preset, p_document)` (`p_document` optional) | `createDesign` | `design.create` + brand link | `design.created` | — | `denied`, `not_found`, `invalid_input`, `design_too_large` |
-| `design_save_draft(p_design, p_document, p_expected_version)` | `saveDesignDraft` | `design.update` + brand link | — | — | `denied`, `not_found`, `conflict`, `invalid_input`, `design_too_large`, `design_trashed` |
-| `design_rename(p_design, p_name, p_expected_version)` | `renameDesign` | `design.update` + brand link | — | — | `denied`, `not_found`, `conflict`, `invalid_input`, `design_trashed` |
-| `design_save_version(p_design, p_expected_version)` (also writes the `design_version` media usages: images, raster pixel files and mask files) | `saveDesignVersion` | `design.update` + brand link | `design.version_saved` | — | `denied`, `not_found`, `conflict`, `design_trashed` |
-| `design_purge_hidden_versions(p_design)` (queues for purge, through `purge_requested_at`, the unreferenced hidden versions of the layer files of the draft, keeping any version referenced by a draft of any design of the brand, the current one, any with a `media_usages` row and the 2 most recent per asset; the storage job removes the files) | — (client call pending) | `design.update` + brand link | `design.hidden_purged` | — | `denied`, `not_found` |
-| — (select on `design_versions`, `design_exports`) | `listDesignVersions`, `listDesignExports` | `design.view` + brand link | — | — | `not_found` |
-| `design_restore_version(p_design, p_version_no, p_expected_version)` | `restoreDesignVersion` | `design.update` + brand link | `design.version_restored` | — | `denied`, `not_found`, `conflict`, `design_trashed` |
-| `design_set_template(p_design, p_template, p_expected_version)` | `setDesignTemplate` | `design.update` + brand link | `design.template_changed` | — | `denied`, `not_found`, `conflict`, `design_trashed` |
-| `design_record_import(p_design, p_metadata)` (appends one row to `design_import_metadata`; refuses a trashed design; `p_metadata` must have exactly the keys of the shape in `image-editor.md` 8h.5 (`version` 1, `source`, `dimensions`, `layers` at most 1000, empty `textRuns`, `fonts` at most 100, `colors` at most 64, `truncation`), `source.format` in the closed list of `DesignImportFormat` (14 values since `20261119120000_design_import_metadata_formats.sql`; the palette formats never produce metadata), names without control or bidi characters and at most 1 048 576 bytes of `jsonb` text (a wrong shape or type is `invalid_input`); keeps only the latest 20 rows of the design; audit metadata is the format and the layer count only, never file text) | `recordDesignImport` (parses the shared metadata schema again, SEC-6, and sends `textRuns` empty) | `design.update` + brand link | `design.import_recorded` | — | `denied`, `not_found`, `invalid_input`, `design_trashed`, `design_import_metadata_too_large` |
-| `design_record_export(p_design, p_version_no, p_page_no, p_format, p_scale, p_media_version)` | `recordDesignExport` | `design.update` + brand link | `design.exported` | — | `denied`, `not_found`, `invalid_input` |
-| — (select on `brands`) | `getDesignBrandKit` | `design.view` + brand link | — | — | `not_found` |
-| `brand_save` (read of `brands` first; no new SQL) | `addDesignBrandColors` (input: `designId` and the colors; the brand is read from that design with the caller's client, so a design the caller cannot see, a trashed design or a brand that is not the design's is `not_found`; names are cleaned on the server with the import sanitizer and cut by code points) | `design.update` AND `brands.update` | `brand.updated` (written by `brand_save`) | — | `denied`, `not_found`, `conflict`, `invalid_input` |
-| `design_set_trashed(p_design, p_trashed)` | `setDesignTrashed` | `design.delete` + brand link | `design.trashed`, `design.restored` | — | `denied`, `not_found` |
-| `design_assert_document` (versions 2, 3 and 4, up to 200 elements in versions 3 and 4; version 4 adds the kind `path`, migration `20261119130000_design_document_v4.sql`, local only), `design_assert_path` (internal, one `path` element: `d` alphabet, length and command count, key allowlists, base layout fields, sizes, paints, stops and stroke ranges of image-editor.md 5.2a), `design_assert_media` (one media reference: same brand, MIME pattern, available, not trashed; an `image/png` reference, used for raster and mask files, must be at most 4096 by 4096), `design_lock`, `design_upgrade_document` (1 to 2 to 3, unchanged: there is no 3 to 4 bump, so saved versions, restores and exports keep their version; a draft becomes version 4 only when the client writes version 4); trigger `design_versions_immutable` | — | internal | — | — | `invalid_input`, `design_too_large`, `design_trashed`, `design_version_immutable` |
-
-## 9e. Video editor (module: video-editor)
-
-Server functions in `lib/shared/video/video.functions.ts`. The list and the detail read the tables with the caller's client (RLS).
-
-| SQL function | Server function | Act. | Audit | Notif. | Errors |
-|---|---|---|---|---|---|
-| — (select on `video_projects`) | `listVideoProjects`, `getVideoProject` | `video.view` + brand link | — | — | `not_found` |
-| `video_project_create(p_brand, p_name, p_preset, p_document)` | `createVideoProject` | `video.create` + brand link | `video.created` | — | `denied`, `not_found`, `invalid_input`, `video_too_long`, `video_too_large` |
-| `video_project_save_draft(p_project, p_document, p_expected_version)` | `saveVideoProjectDraft` | `video.update` + brand link | — | — | `denied`, `not_found`, `conflict`, `invalid_input`, `video_too_long`, `video_too_large`, `video_trashed` |
-| `video_project_rename(p_project, p_name, p_expected_version)` | `renameVideoProject` | `video.update` + brand link | — | — | `denied`, `not_found`, `conflict`, `invalid_input`, `video_trashed` |
-| `video_project_save_version(p_project, p_expected_version)` (also writes the `video_project_version` media usages) | `saveVideoProjectVersion` | `video.update` + brand link | `video.version_saved` | — | `denied`, `not_found`, `conflict`, `video_empty`, `video_trashed` |
-| — (select on `video_exports`) | `listVideoExports` | `video.view` + brand link | — | — | `not_found` |
-| `video_project_record_export(p_project, p_version_no, p_media_version)` | `recordVideoExport` | `video.update` + brand link | `video.exported` | — | `denied`, `not_found`, `invalid_input`, `video_trashed` |
-| `video_project_set_trashed(p_project, p_trashed)` | `setVideoProjectTrashed` | `video.delete` + brand link | `video.trashed`, `video.restored` | — | `denied`, `not_found` |
-| `video_assert_document`, `video_project_lock`; trigger `video_project_versions_immutable` | — | internal | — | — | `invalid_input`, `video_too_long`, `video_too_large`, `video_trashed`, `video_version_immutable` |
 
 ## 10. Rules
 

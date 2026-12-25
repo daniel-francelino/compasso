@@ -220,11 +220,6 @@ const catalog: Record<string, CatalogEntry> = {
     category: ErrorCode.Invalid,
     message: "O espaço de armazenamento acabou. Libere espaço ou ajuste o limite.",
   },
-  hidden_limit_reached: {
-    category: ErrorCode.Invalid,
-    message:
-      "Este design acumulou arquivos de camada demais. Salve uma versão e tente de novo em instantes.",
-  },
   share_invalid: {
     category: ErrorCode.Invalid,
     message: "Confira os dados do link: nome, mensagem e limite de downloads.",
@@ -392,42 +387,6 @@ const catalog: Record<string, CatalogEntry> = {
   feedback_already_answered: {
     category: ErrorCode.Conflict,
     message: "Você já respondeu ou dispensou a pesquisa deste mês.",
-  },
-  design_too_large: {
-    category: ErrorCode.Invalid,
-    message: "Este design ficou grande demais. Remova alguns elementos para salvar.",
-  },
-  design_trashed: {
-    category: ErrorCode.Conflict,
-    message: "Este design está na lixeira. Restaure para editar.",
-  },
-  design_import_metadata_too_large: {
-    category: ErrorCode.Invalid,
-    message: "Os metadados desta importação ficaram grandes demais para salvar.",
-  },
-  design_version_immutable: {
-    category: ErrorCode.Denied,
-    message: "Versões salvas de um design não podem ser alteradas.",
-  },
-  video_too_long: {
-    category: ErrorCode.Invalid,
-    message: "O vídeo passou de 90 segundos. Encurte ou remova clipes para salvar.",
-  },
-  video_too_large: {
-    category: ErrorCode.Invalid,
-    message: "Este projeto tem clipes demais. Remova alguns para salvar.",
-  },
-  video_empty: {
-    category: ErrorCode.Invalid,
-    message: "Adicione pelo menos um clipe antes de exportar.",
-  },
-  video_trashed: {
-    category: ErrorCode.Conflict,
-    message: "Este vídeo está na lixeira. Restaure para editar.",
-  },
-  video_version_immutable: {
-    category: ErrorCode.Denied,
-    message: "Versões salvas de um vídeo não podem ser alteradas.",
   },
   report_empty: {
     category: ErrorCode.Invalid,

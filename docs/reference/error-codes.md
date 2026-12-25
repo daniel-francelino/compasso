@@ -103,7 +103,6 @@ Columns: **Code** · **Category** · **pt-BR message** · **Raised by**.
 | `upload_link_expired` | unavailable | "O link de envio expirou. Tente enviar de novo." | browser upload (`sendUpload`) |
 | `upload_storage_refused` | unavailable | "O armazenamento recusou o arquivo. Tente de novo; se continuar, avise o suporte." | browser upload (`sendUpload`) |
 | `quota_exceeded` | invalid | "O espaço de armazenamento acabou. Libere espaço ou ajuste o limite." | `media_request_upload` |
-| `hidden_limit_reached` | invalid | "Este design acumulou arquivos de camada demais. Salve uma versão e tente de novo em instantes." | `media_request_upload` (hidden upload when the user already has 300 live hidden versions in the brand) |
 | `media_version_immutable` | denied | "Esta versão do arquivo não pode ser alterada." | media version trigger |
 | `avatar_invalid` | invalid | "A foto de perfil precisa ser uma imagem sua, disponível." | `profile_set_avatar` |
 | `logo_invalid` | invalid | "O logo precisa ser uma imagem disponível desta marca." | `brand_set_logo` |
@@ -161,29 +160,6 @@ Columns: **Code** · **Category** · **pt-BR message** · **Raised by**.
 |---|---|---|---|
 | `feedback_not_open` | invalid | "A pesquisa deste mês não está aberta." | portal_feedback_submit, portal_feedback_snooze, portal_feedback_decline |
 | `feedback_already_answered` | conflict | "Você já respondeu ou dispensou a pesquisa deste mês." | feedback_responses_guard, portal_feedback_submit, portal_feedback_snooze, portal_feedback_decline |
-
-### Image editor
-
-| Code | Category | Message (pt-BR) | Raised by |
-|---|---|---|---|
-| `design_too_large` | invalid | "Este design ficou grande demais. Remova alguns elementos para salvar." | design_assert_document |
-| `design_trashed` | conflict | "Este design está na lixeira. Restaure para editar." | design_lock |
-| `design_version_immutable` | denied | "Versões salvas de um design não podem ser alteradas." | design_versions_immutable |
-| `design_import_metadata_too_large` | invalid | "Os metadados desta importação ficaram grandes demais para salvar." | design_record_import |
-
-The vector import of Phase 5 (SVG as `path` elements, document version 4, decided 2026-11-19, not built) adds **no code** either: a `path` element with a bad shape answers `invalid_input` and a document over its limits answers `design_too_large`, both already registered above; a file that does not fit the vector limits falls back to pixels with an import note (`vector_limit_reached`, see [enums.md](enums.md)), not with an error.
-
-The file import (editor, client-side) adds **no code**: its refusals are `invalid` results with the pt-BR texts of `DESIGN_IMPORT_MESSAGE`, one catalog at `src/lib/shared/design/import/messages.ts` (listed in [../standards/ui-glossary.md](../standards/ui-glossary.md), rows "Importar…" and "Recusas da importação"); nothing is raised in SQL.
-
-### Video editor
-
-| Code | Category | Message (pt-BR) | Raised by |
-|---|---|---|---|
-| `video_too_long` | invalid | "O vídeo passou de 90 segundos. Encurte ou remova clipes para salvar." | video_assert_document |
-| `video_too_large` | invalid | "Este projeto tem clipes demais. Remova alguns para salvar." | video_assert_document |
-| `video_empty` | invalid | "Adicione pelo menos um clipe antes de exportar." | video_project_save_version |
-| `video_trashed` | conflict | "Este vídeo está na lixeira. Restaure para editar." | video_project_lock, video_project_record_export |
-| `video_version_immutable` | denied | "Versões salvas de um vídeo não podem ser alteradas." | video_project_versions_immutable |
 
 ## 3. Rules
 

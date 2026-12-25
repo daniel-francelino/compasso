@@ -164,54 +164,6 @@ Pending decision before T-02: O6 (policy `requirePlanApproval`) and O8 (what the
 | B-04 | Brand pages: the route brand becomes the active one, switching keeps the tab; replace `StoredKey.CalendarBrand` and its five readers by the active brand in the creation forms | section 6.3 | no reference to `CalendarBrand` remains | todo |
 | B-05 | Browser pass at 360 px, tablet and desktop, keyboard only; one Playwright flow (choose a brand, the lists change, reload keeps it); every "Implementation status" honest | base.md 10 | `/check-standards` clean | todo |
 
-## Phase D — Image editor (designs)
-
-> Approved 2026-11-16: [modules/image-editor.md](modules/image-editor.md). The spike of its phase 0 was skipped by decision. The video editor has its own phase VE below.
-
-| ID | Task | Read | Done when | Status |
-|---|---|---|---|---|
-| D-01 | Documents first: the decision in the media library, the module document, every registry (tables, functions, routes, enums, error codes, actions, audit actions, glossary) | image-editor, base.md 9.1 | `check:docs` passes | done (2026-11-16) |
-| D-02 | Migration `design` (tables, RLS, immutability trigger, actions and role seeds, audit actions, the `design_*` functions) and pgTAP `31_design` | image-editor 5.3, data-model 4d, functions 9d | `db:verify` and `check:consistency` pass | done on PGlite (2026-11-17): `20261116100000_design.sql`, pgTAP `31_design` (30 assertions); applied to the linked project (Compasso) on 2026-11-17, types regenerated from it |
-| D-03 | Server side: `lib/shared/design` (types, presets, document schema and operations with Vitest, server functions), `Action`, `AuditAction`, `errors.ts`, keys | image-editor 5.2 | typecheck, lint and Vitest pass | done (2026-11-17): typecheck, lint and Vitest (15 cases in `document.test.ts`) pass |
-| D-04 | Screens: the list `/admin/marketing/designs` and the editor (Konva canvas, toolbar, properties, layers, undo/redo, autosave, save version), menu item | image-editor 5.5 | acceptance criteria of section 9 that do not need the export | done in code (2026-11-17), not seen in a browser with a signed-in user; acceptance criteria not exercised |
-| D-05 | Export PNG/JPEG to the media library and attach to a content; `design_exports`; `media_usages` for referenced images; restore a saved version | image-editor 5.4, 8b | the exported file passes `confirmUpload` and equals the screen | done in code (2026-11-17): migration `20261117100000_design_phases_2_3.sql`, pgTAP `32_design_phases` (24 assertions), applied to the linked project (Compasso) on 2026-11-17; export, versions and restore in the editor; the export was not run in a browser, so the file was never compared with the screen |
-| D-06 | Brand kit (logos, colors, fonts self-hosted), several pages, multi-selection, snap guides, line and group | image-editor 4.1 | — | done in code (2026-11-17): pages, multi-selection, snap guides, line, groups, crop and filters, shadow, alternative text, brand panel, eight self-hosted fonts; not seen in a browser |
-| D-07 | Templates per brand, resize presets, browser pass at tablet and desktop, keyboard, one Playwright flow | image-editor 4.2, base.md 10 | `/check-standards` clean | partly done (2026-11-17): templates and resize in code; Playwright covers only the guard of the list route; the browser pass at tablet and desktop with a session and `/check-standards` were not run |
-| D-08 | List of designs as a card gallery in the layout of section 5.6 (hero, quick-create by format, cards with the last export as thumbnail) | image-editor 5.6 | lint, typecheck and build pass; 360 px, tablet and desktop checked | done in code (2026-11-17): lint, typecheck, Vitest and build pass; not seen in a browser, so 360 px, tablet and desktop were not checked |
-| D-09 | Editor layout of section 5.7, part A: full screen, top bar, viewport with zoom and pan, rulers, tool rail, docked panels, status bar | image-editor 5.7, 8c | lint, typecheck, Vitest and build pass | done in code (2026-11-17): lint, typecheck, Vitest, check:consistency, check:docs and build pass; not seen in a browser |
-| D-10 | Part B: drawing with the tools, marquee selection, "Transformar" for one or several elements, align and distribute, options bar | image-editor 5.7 | Vitest of the new document operations | done in code (2026-11-17): lint, typecheck, Vitest, check:consistency, check:docs and build pass; not seen in a browser |
-| D-11 | Part C: text editing on the canvas | image-editor 5.7 | acceptance criteria of section 9 for the layout | done in code (2026-11-17): lint, typecheck, Vitest, check:consistency, check:docs and build pass; not seen in a browser; acceptance criteria not exercised |
-| D-12 | List: no header, no brand filter, infinite scroll, instant creation from a format circle and "Usar modelo"; pointer cursor on buttons | image-editor 5.6, 8d | lint, typecheck and build pass | done in code (2026-11-17): lint, typecheck, Vitest, check:consistency, check:docs and build pass; not seen in a browser |
-| D-13 | Photoshop-like scope P0 and P1: documents and registries first, then blend modes, fill opacity, layer name and visibility, new tools, one shortcut table | image-editor 4.4, 7b, 8e | lint, typecheck, Vitest, check:consistency, check:docs pass | done in code (2026-11-17; check:docs only fails on the unrelated link to ../CLAUDE.md in lost-ui-requests.md) |
-| D-14 | P2 pure raster core (`lib/shared/design/raster/`) with Vitest | image-editor 7b | Vitest of every pure function | done 2026-11-17 (155 tests) |
-| D-15 | P3 UI shell: menu bar, tabbed panel dock, layers panel v2, tool groups and per-tool options bar | image-editor 7b | lint, typecheck, build pass | done 2026-11-18 (not seen in a browser) |
-| D-16 | P4 document version 3 migration and pgTAP (local only, not pushed) | image-editor 7b, 8e item 11 | `db:verify` and check:consistency pass | done (2026-11-18, local only) |
-| D-17 | P5 raster layers, brush, eraser, colors, pixel flush and pixel history | image-editor 7b | Vitest, lint, typecheck, build pass | part A done (2026-11-18: document v3 in code, RasterStore, rendering, export, "Nova camada"); part B1 done (2026-11-18: brush, eraser, eyedropper, colors, brush cursor, pixel undo/redo in one timeline; session-only); part B2 done (2026-11-18: hidden pixel files through the media upload path, flush triggers, rasterize image, hidden filter in `listMedia`; no round trip with the real database exercised) |
-| D-18 | P6 selections, masks, fill, gradient, eyedropper, adjustment layers | image-editor 7b | superseded by D-22 to D-25 | superseded |
-| D-19 | P7 filters, clone stamp, free transform, History panel | image-editor 7b | superseded by D-24 to D-26 | superseded |
-| D-20 | Final hardening, review and honest Implementation status | image-editor 7b, [audit](audits/image-editor.md) | /check-standards clean | open |
-| D-21 | P6 hardening (R1 to R6, R8 to R12, S1 to S4, S8, S9), migration local first | image-editor 7b | Vitest, db:verify, lint, typecheck | in progress (P6a client done 2026-11-18; P6b, P6c remain) |
-| D-22 | P7 selections | image-editor 7b | wand, ants, painting limited by selection | done in code (not browser-tested; wand samples the current layer only) |
-| D-23 | P8 fill, gradient, adjustment layers, Ajustes panel, clipping, thumbnails | image-editor 7b | curves layer shows in export | done in code (not browser-tested; see Implementation status P8) |
-| D-24 | P9 free transform, crop, History jump, copy and paste | image-editor 7b | Ctrl+T commit is one undo step | done in code (2026-11-18; not browser-tested; see Implementation status P9) |
-| D-25 | P10 masks | image-editor 7b | mask hides in composite and export | done in code (2026-11-18, not tested in a browser) |
-| D-26 | P11 filters, clone stamp, dodge/burn, pressure, shift-line | image-editor 7b | blur on 4096 within budget | done in code (2026-11-18; not browser-tested; the 4096 budget is not measured, see Implementation status P11) |
-
-> Open decisions (recommended answers): ABNT2 alternatives for `[ ] { }` (add them); raster paint gating (`Media.Upload` too); hidden asset sharing and publishing (forbid). See [modules/image-editor.md](modules/image-editor.md) 8f.
-
-## Phase VE — Video editor
-
-> Approved 2026-11-17: [modules/video-editor.md](modules/video-editor.md). The spike of its phase 0 was skipped by decision; browser-only rendering, 90 s cap, Chromium first, desktop only, Mediabunny.
-
-| ID | Task | Read | Done when | Status |
-|---|---|---|---|---|
-| VE-01 | Documents first: the decision in the media library, the module document, every registry (tables, functions, routes, enums, error codes, actions, audit actions, glossary, stack) | video-editor, base.md 9.1 | `check:docs` passes | done (2026-11-17) |
-| VE-02 | Migration `video_editor` (tables, RLS, immutability trigger, usage type, actions and role seeds, audit actions, the `video_project_*` functions) and pgTAP `33_video_editor` | video-editor 5.3, data-model 4e, functions 9e | `db:verify` and `check:consistency` pass | done on PGlite (2026-11-17): `20261117200000_video_editor.sql`, pgTAP `33_video_editor` (34 assertions); applied to the linked project (Compasso) on 2026-11-17, types regenerated from it |
-| VE-03 | Server side and pure logic: `lib/shared/video` (types, schemas, timeline operations with Vitest, server functions), `Action`, `AuditAction`, `errors.ts`, keys; generic draft autosave shared with the designs | video-editor 5.2 | typecheck, lint and Vitest pass | done (2026-11-17): typecheck, lint and Vitest (21 cases in `timeline.test.ts`) pass |
-| VE-04 | Screens: list `/admin/marketing/videos`, the editor (player, timeline, properties, clip list, keyboard, autosave), menu item | video-editor 5.5 | acceptance criteria of section 9 that do not need the export | done in code (2026-11-17), not seen in a browser with a signed-in user; acceptance criteria not exercised |
-| VE-05 | Export: worker (decode, composite, H.264/AAC, MP4), audio mix, upload, `video_exports`, progress and cancel | video-editor 5.4 | the exported MP4 passes `confirmUpload` and plays | done in code (2026-11-17): worker, audio mix, upload and record; **never run in a browser**, so no MP4 was produced yet |
-| VE-06 | Browser pass on the team's machines (the skipped spike), keyboard, one Playwright flow | base.md 10 | `/check-standards` clean | todo |
-
 ## Phase 6 — Hardening and launch
 
 | ID | Task | Done when | Status |

@@ -30,18 +30,6 @@ export const Action = {
     View: "feedback.view",
     Answer: "feedback.answer",
   },
-  Design: {
-    View: "design.view",
-    Create: "design.create",
-    Update: "design.update",
-    Delete: "design.delete",
-  },
-  Video: {
-    View: "video.view",
-    Create: "video.create",
-    Update: "video.update",
-    Delete: "video.delete",
-  },
   Content: {
     View: "content.view",
     Create: "content.create",
