@@ -4,13 +4,14 @@ import { ContentAssigneeField } from "@/components/marketing/content/content-ass
 import { ContentTitleField } from "@/components/marketing/content/content-title-field";
 import { PlanningFormats } from "@/components/marketing/content/planning-formats";
 import { PlanBody, PlanDateRow, PlanTypesRow } from "@/components/marketing/content/plan-section";
+import { useRouterState } from "@tanstack/react-router";
+import { brandIdOfPath } from "@/lib/shared/brands/brand-navigation";
 import { BrandSelect } from "@/components/shared/admin/brand-select";
 import { PropertyRow, propertyControlClass } from "@/components/shared/admin/property-row";
 import type { ContentDraft } from "@/hooks/marketing/use-content-draft";
 import type { ChannelRow } from "@/lib/marketing/channels/channels.functions";
 import type { BrandOption } from "@/lib/shared/brands/brand-options.functions";
 import type { ContentTypeRow } from "@/lib/shared/content-types/content-types.functions";
-import { StoredKey, writeStored } from "@/lib/shared/stored-keys";
 
 export function PlanningStep({
   draft,
@@ -47,6 +48,9 @@ export function PlanningStep({
 }) {
   const { values, set } = draft;
   const planDisabled = !editable || saving;
+  const brandLocked = useRouterState({
+    select: (state) => brandIdOfPath(state.location.pathname) !== null,
+  });
   const bodyTip =
     "Reúna a ideia do conteúdo para quem vai produzir. Você pode enviar para aprovação do cliente quando quiser, quantas vezes precisar.";
   return (
@@ -60,12 +64,12 @@ export function PlanningStep({
                 id="content-brand"
                 label="Marca"
                 hideLabel
+                disabled={brandLocked}
                 triggerClassName={propertyControlClass}
                 required
                 value={values.brandId}
                 onValueChange={(value) => {
                   set("brandId", value);
-                  writeStored(StoredKey.CalendarBrand, value);
                   set("rows", []);
                   set("assigneeId", null);
                 }}

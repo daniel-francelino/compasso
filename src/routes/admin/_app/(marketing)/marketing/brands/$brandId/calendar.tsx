@@ -12,5 +12,5 @@ export const Route = createFileRoute("/admin/_app/(marketing)/marketing/brands/$
 
 function BrandCalendarRoute() {
   const { brandId } = Route.useParams();
-  return <CalendarPage fixedBrandId={brandId} />;
+  return <CalendarPage brandId={brandId} />;
 }

@@ -1,8 +1,6 @@
 import type { DataTableAction } from "lost-ui/data/data-table-row-actions";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { type DataTableColumn, type SortState, DataTable } from "lost-ui/data/data-table";
-import { brandSelectOptions } from "@/components/shared/admin/brand-select-options";
-import { useBrandOptions } from "@/hooks/shared/use-brand-options";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Ban,
@@ -36,11 +34,7 @@ import { ContentPeriodFilter } from "@/components/marketing/content/content-peri
 import { ChannelLogos } from "@/components/marketing/content/channel-logos";
 import { ContentTypeChip } from "@/components/shared/content/content-type-chip";
 import { EditorialStatusBadge } from "@/components/shared/content/status-badges";
-import {
-  BrandCell,
-  FormatCells,
-  OwnerCell,
-} from "@/components/marketing/content/content-list-cells";
+import { FormatCells, OwnerCell } from "@/components/marketing/content/content-list-cells";
 import { useAvatarUrls } from "@/hooks/shared/use-avatar-urls";
 import { useListState } from "@/hooks/shared/use-list-state";
 import { useServerAction } from "@/hooks/shared/use-server-action";
@@ -99,7 +93,7 @@ const formatsOf = (row: ContentItemRow): ContentFormat[] => [
   ...new Set(row.channels.map((channel) => channel.format)),
 ];
 
-export function ContentPage({ fixedBrandId }: { fixedBrandId?: string }) {
+export function ContentPage({ brandId }: { brandId: string }) {
   const auth = useAuth();
   const navigate = useNavigate();
   const list = useListState<string>(ContentStatusFilter.Active, DEFAULT_SORT);
@@ -107,13 +101,12 @@ export function ContentPage({ fixedBrandId }: { fixedBrandId?: string }) {
   const [cancelling, setCancelling] = useState<ContentItemRow | null>(null);
   const [deleting, setDeleting] = useState<ContentItemRow | null>(null);
   const { run, busy } = useServerAction();
-  const brandId = fixedBrandId ?? list.filters.brand;
   const board = list.filters.view === VIEW_BOARD;
 
   const request = {
     search: list.debouncedSearch,
     status: list.status,
-    ...(brandId ? { brandId } : {}),
+    brandId,
     ...(list.filters.dateFrom ? { dateFrom: list.filters.dateFrom } : {}),
     ...(list.filters.dateTo ? { dateTo: list.filters.dateTo } : {}),
     ...(list.filters.channel ? { channelId: list.filters.channel } : {}),
@@ -124,22 +117,18 @@ export function ContentPage({ fixedBrandId }: { fixedBrandId?: string }) {
     ...(list.sort ? { sort: list.sort.key, dir: list.sort.dir } : {}),
   };
 
-  const brands = useBrandOptions(fixedBrandId === undefined);
   const channels = useQuery({
-    queryKey: QueryKey.Channels.list(brandId ?? "", { status: "active" }),
-    queryFn: async () =>
-      unwrapResult(await listChannels({ data: { brandId: brandId ?? "" } })).channels,
-    enabled: brandId !== undefined && can(auth, Action.Channels.View),
+    queryKey: QueryKey.Channels.list(brandId, { status: "active" }),
+    queryFn: async () => unwrapResult(await listChannels({ data: { brandId } })).channels,
+    enabled: can(auth, Action.Channels.View),
   });
   const types = useQuery({
     queryKey: QueryKey.Content.types(),
     queryFn: async () => unwrapResult(await listContentTypes()).types,
   });
   const assignees = useQuery({
-    queryKey: QueryKey.Content.assignees(brandId ?? ""),
-    queryFn: async () =>
-      unwrapResult(await listAssigneeOptions({ data: { brandId: brandId ?? "" } })).people,
-    enabled: brandId !== undefined,
+    queryKey: QueryKey.Content.assignees(brandId),
+    queryFn: async () => unwrapResult(await listAssigneeOptions({ data: { brandId } })).people,
   });
 
   const query = useInfiniteQuery({
@@ -212,11 +201,6 @@ export function ContentPage({ fixedBrandId }: { fixedBrandId?: string }) {
     },
     { id: "format", header: "Formato", cell: (row) => <FormatCells formats={formatsOf(row)} /> },
     {
-      id: "brand",
-      header: "Marca",
-      cell: (row) => <BrandCell name={row.brandName} logoUrl={row.brandLogoUrl} />,
-    },
-    {
       id: "channels",
       header: "Canais",
       cell: (row) => <ChannelLogos channels={row.channels} />,
@@ -276,36 +260,14 @@ export function ContentPage({ fixedBrandId }: { fixedBrandId?: string }) {
   ];
 
   const filterGroups: FilterGroup[] = [
-    ...(fixedBrandId === undefined
-      ? [
-          {
-            id: "brand",
-            label: "Marca",
-            value: list.filters.brand ?? ALL,
-            defaultValue: ALL,
-            emptyText: brands.data?.length === 0 ? "Nenhuma marca cadastrada" : undefined,
-            options: brandSelectOptions(brands.data, "Todas as marcas", ALL),
-            onChange: (value: string) => {
-              void list.setFilter("brand", value === ALL ? undefined : value);
-              void list.setFilter("channel", undefined);
-              void list.setFilter("owner", undefined);
-            },
-          },
-        ]
-      : []),
     {
       id: "channel",
       label: "Canal",
       value: list.filters.channel ?? ALL,
       defaultValue: ALL,
-      emptyText:
-        brandId === undefined
-          ? "Escolha uma marca para filtrar por canal"
-          : channels.data?.length === 0
-            ? "Nenhum canal ativo nesta marca"
-            : undefined,
+      emptyText: channels.data?.length === 0 ? "Nenhum canal ativo nesta marca" : undefined,
       options: [
-        { value: ALL, label: brandId === undefined ? "Escolha uma marca" : "Todos os canais" },
+        { value: ALL, label: "Todos os canais" },
         ...(channels.data ?? []).map((channel) => ({
           value: channel.id,
           label: `${platformLabels[channel.platform]} · ${channel.profileName}`,
@@ -318,14 +280,9 @@ export function ContentPage({ fixedBrandId }: { fixedBrandId?: string }) {
       label: "Responsável",
       value: list.filters.owner ?? ALL,
       defaultValue: ALL,
-      emptyText:
-        brandId === undefined
-          ? "Escolha uma marca para filtrar por responsável"
-          : assignees.data?.length === 0
-            ? "Nenhuma pessoa disponível"
-            : undefined,
+      emptyText: assignees.data?.length === 0 ? "Nenhuma pessoa disponível" : undefined,
       options: [
-        { value: ALL, label: brandId === undefined ? "Escolha uma marca" : "Todos" },
+        { value: ALL, label: "Todos" },
         ...(assignees.data ?? []).map((person) => ({
           value: person.id,
           label: person.name,
@@ -380,12 +337,9 @@ export function ContentPage({ fixedBrandId }: { fixedBrandId?: string }) {
       <PageHeader
         title="Conteúdos"
         description="Cada conteúdo, os canais onde vai sair e o estado de aprovação."
-        breadcrumbs={fixedBrandId ? undefined : [{ label: "Conteúdos" }]}
         actions={
           can(auth, Action.Content.Create) ? (
-            <Button
-              onClick={() => setModal({ kind: "new", day: undefined, brandId: fixedBrandId })}
-            >
+            <Button onClick={() => setModal({ kind: "new", day: undefined, brandId })}>
               <Plus aria-hidden="true" />
               Novo conteúdo
             </Button>

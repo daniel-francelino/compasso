@@ -1,9 +1,6 @@
 import { Globe, RotateCw } from "lucide-react";
-import { brandSelectOptions } from "@/components/shared/admin/brand-select-options";
-import { useBrandOptions } from "@/hooks/shared/use-brand-options";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useSearch } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { PersonAvatar } from "@/components/shared/admin/person-avatar";
 import { useAvatarUrls } from "@/hooks/shared/use-avatar-urls";
 import { PageHeader } from "@/components/shared/admin/page-header";
@@ -44,7 +41,6 @@ import { calendarAlerts } from "@/lib/shared/calendar/alerts";
 import { entryKey, isMovable } from "@/lib/shared/calendar/entries";
 import { rangeTitle } from "@/lib/shared/calendar/range";
 import { moveToDay } from "@/lib/shared/calendar/reschedule";
-import { calendarSearchSchema } from "@/lib/shared/calendar/search";
 import type { CalendarEntry } from "@/lib/shared/calendar/types";
 import {
   CalendarEntryKind,
@@ -61,14 +57,7 @@ import {
 } from "@/lib/shared/labels";
 import { QueryKey } from "@/lib/shared/query-keys";
 import { unwrapResult } from "@/lib/shared/result-client";
-import { StoredKey, writeStored } from "@/lib/shared/stored-keys";
-import {
-  browserTimeZone,
-  instantToLocalInput,
-  nowDate,
-  todayInZone,
-  toIso,
-} from "@/lib/shared/dates";
+import { instantToLocalInput, nowDate, todayInZone, toIso } from "@/lib/shared/dates";
 
 const ALL = "all";
 
@@ -118,18 +107,15 @@ const noteKindOf = (entry: CalendarEntry): CalendarNoteKind => {
   return entry.kind === CalendarEntryKind.Event ? CalendarNoteKind.Event : CalendarNoteKind.Date;
 };
 
-export function CalendarPage({ fixedBrandId }: { fixedBrandId?: string }) {
+export function CalendarPage({ brandId }: { brandId: string }) {
   const auth = useAuth();
-  const raw = calendarSearchSchema.parse(useSearch({ strict: false }));
-  const brandId = fixedBrandId ?? raw.brand;
   const { run, busy } = useServerAction();
   const canManage = can(auth, Action.Calendar.Manage) && can(auth, Action.Content.Update);
   const canNote = can(auth, Action.Calendar.Manage);
   const canCreate = can(auth, Action.Content.Create);
 
-  const brand = useBrand(brandId ?? "", brandId !== undefined);
-  const [browserZone, setBrowserZone] = useState("UTC");
-  const zone = brandId === undefined ? browserZone : (brand.data?.timezone ?? null);
+  const brand = useBrand(brandId);
+  const zone = brand.data?.timezone ?? null;
   const state = useCalendarState(zone ?? "UTC");
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -137,10 +123,6 @@ export function CalendarPage({ fixedBrandId }: { fixedBrandId?: string }) {
   const [noteTarget, setNoteTarget] = useState<NoteDialogTarget | null>(null);
   const [archiving, setArchiving] = useState<CalendarEntry | null>(null);
   const [modal, setModal] = useState<ContentModalTarget | null>(null);
-
-  useEffect(() => {
-    if (brandId === undefined) setBrowserZone(browserTimeZone());
-  }, [brandId]);
 
   function selectEntry(key: string) {
     const entry = entries.find((candidate) => entryKey(candidate) === key);
@@ -151,18 +133,14 @@ export function CalendarPage({ fixedBrandId }: { fixedBrandId?: string }) {
     setSelectedKey(key);
   }
 
-  const brands = useBrandOptions(fixedBrandId === undefined);
   const channels = useQuery({
-    queryKey: QueryKey.Channels.list(brandId ?? "", { status: "active" }),
-    queryFn: async () =>
-      unwrapResult(await listChannels({ data: { brandId: brandId ?? "" } })).channels,
-    enabled: brandId !== undefined && can(auth, Action.Channels.View),
+    queryKey: QueryKey.Channels.list(brandId, { status: "active" }),
+    queryFn: async () => unwrapResult(await listChannels({ data: { brandId } })).channels,
+    enabled: can(auth, Action.Channels.View),
   });
   const owners = useQuery({
-    queryKey: QueryKey.Content.assignees(brandId ?? ""),
-    queryFn: async () =>
-      unwrapResult(await listAssigneeOptions({ data: { brandId: brandId ?? "" } })).people,
-    enabled: brandId !== undefined,
+    queryKey: QueryKey.Content.assignees(brandId),
+    queryFn: async () => unwrapResult(await listAssigneeOptions({ data: { brandId } })).people,
   });
 
   const avatars = useAvatarUrls((owners.data ?? []).map((person) => person.id));
@@ -170,7 +148,7 @@ export function CalendarPage({ fixedBrandId }: { fixedBrandId?: string }) {
   const request = {
     from: toIso(state.from),
     to: toIso(state.to),
-    ...(brandId ? { brandId } : {}),
+    brandId,
     ...(state.search.channel ? { channelId: state.search.channel } : {}),
     ...(state.search.owner ? { ownerId: state.search.owner } : {}),
     ...(state.search.editorial ? { editorial: state.search.editorial } : {}),
@@ -214,10 +192,7 @@ export function CalendarPage({ fixedBrandId }: { fixedBrandId?: string }) {
     const entry = entries.find((candidate) => entryKey(candidate) === item.key);
     if (entry === undefined || entry.itemId === null || entry.channelRowId === null) return trigger;
     return (
-      <CalendarEntryPreview
-        entry={entry}
-        brandLogoUrl={brands.data?.find((brand) => brand.id === entry.brandId)?.logoUrl ?? null}
-      >
+      <CalendarEntryPreview entry={entry} brandLogoUrl={brand.data?.logoUrl ?? null}>
         {trigger}
       </CalendarEntryPreview>
     );
@@ -316,11 +291,7 @@ export function CalendarPage({ fixedBrandId }: { fixedBrandId?: string }) {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Calendário"
-        description="O que está planejado, quando e em qual estado."
-        breadcrumbs={fixedBrandId ? undefined : [{ label: "Calendário" }]}
-      />
+      <PageHeader title="Calendário" description="O que está planejado, quando e em qual estado." />
       <CalendarToolbar
         title={title}
         view={state.view}
@@ -333,25 +304,6 @@ export function CalendarPage({ fixedBrandId }: { fixedBrandId?: string }) {
           <div className="flex items-center gap-2">
             <ListFilters
               groups={[
-                ...(fixedBrandId === undefined
-                  ? [
-                      {
-                        id: "brand",
-                        label: "Marca",
-                        value: brandId ?? ALL,
-                        defaultValue: ALL,
-                        emptyText:
-                          brands.data?.length === 0 ? "Nenhuma marca cadastrada" : undefined,
-                        options: brandSelectOptions(brands.data, "Todas as marcas", ALL),
-                        onChange: (value: string) => {
-                          if (value !== ALL) writeStored(StoredKey.CalendarBrand, value);
-                          void state.setFilter("brand", value === ALL ? "" : value);
-                          void state.setFilter("channel", "");
-                          void state.setFilter("owner", "");
-                        },
-                      },
-                    ]
-                  : []),
                 {
                   id: "channel",
                   label: "Canal",

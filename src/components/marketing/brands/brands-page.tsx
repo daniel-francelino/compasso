@@ -3,26 +3,20 @@ import { BrandAvatar } from "@/components/shared/admin/brand-avatar";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Archive, CircleCheck, Eye, Pencil, Plus, Tag, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
-import {
-  type DataTableAction,
-  type DataTableColumn,
-  DataTable,
-} from "@/components/shared/admin/data-table";
-import { ConfirmDialog } from "@/components/shared/admin/confirm-dialog";
+import { BrandLifecycleDialogs } from "@/components/marketing/brands/brand-lifecycle-dialogs";
+import { type DataTableAction, DataTableRowActions } from "@/components/shared/admin/data-table";
+import { EmptyState } from "@/components/shared/admin/empty-state";
+import { PaginationBar } from "@/components/shared/admin/pagination-bar";
 import { SearchableEmptyState } from "@/components/shared/admin/searchable-empty-state";
 import { ListFilters } from "@/components/shared/admin/list-filters";
 import { ListToolbar } from "@/components/shared/admin/list-toolbar";
 import { PageHeader } from "@/components/shared/admin/page-header";
 import { StatusBadge } from "@/components/shared/admin/status-badge";
 import { Button } from "@/components/shared/ui/button";
-import { useServerAction } from "@/hooks/shared/use-server-action";
+import { Card } from "@/components/shared/ui/card";
+import { Skeleton } from "@/components/shared/ui/skeleton";
 import { useListState } from "@/hooks/shared/use-list-state";
-import {
-  type BrandRow,
-  deleteBrand,
-  listBrands,
-  setBrandArchived,
-} from "@/lib/marketing/brands/brands.functions";
+import { type BrandRow, listBrands } from "@/lib/marketing/brands/brands.functions";
 import { listClients } from "@/lib/marketing/clients/clients.functions";
 import { Platform } from "@/lib/shared/enums";
 import { platformLabels } from "@/lib/shared/labels";
@@ -35,6 +29,7 @@ import { QueryKey } from "@/lib/shared/query-keys";
 import { unwrapResult } from "@/lib/shared/result-client";
 
 const ALL = "all";
+const gridClass = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 const CLIENT_OPTIONS = { search: "", page: 1, status: "active" } as const;
 
 const isPlatform = (value: string | undefined): value is Platform =>
@@ -48,7 +43,6 @@ const tabs = [
 export function BrandsPage() {
   const auth = useAuth();
   const navigate = useNavigate();
-  const { run, busy } = useServerAction();
   const [archiving, setArchiving] = useState<BrandRow | null>(null);
   const [deleting, setDeleting] = useState<BrandRow | null>(null);
   const list = useListState<string>(BrandStatusFilter.Active);
@@ -69,40 +63,6 @@ export function BrandsPage() {
     queryFn: async () => unwrapResult(await listBrands({ data: request })),
     placeholderData: keepPreviousData,
   });
-
-  const columns: DataTableColumn<BrandRow>[] = [
-    {
-      id: "name",
-      label: "Marca",
-      cell: (row) => (
-        <span className="flex items-center gap-2">
-          <BrandAvatar name={row.name} logoUrl={row.logoUrl} size="sm" />
-          <Link
-            to="/admin/marketing/brands/$brandId"
-            params={{ brandId: row.id }}
-            className="font-medium text-primary underline-offset-4 hover:underline"
-          >
-            {row.name}
-          </Link>
-        </span>
-      ),
-    },
-    { id: "client", label: "Cliente", cell: (row) => row.clientName },
-    { id: "channels", label: "Canais", cell: (row) => row.channelCount },
-    { id: "timezone", label: "Fuso horário", cell: (row) => row.timezone.replaceAll("_", " ") },
-    {
-      id: "status",
-      label: "Situação",
-      cell: (row) => (
-        <StatusBadge
-          tone={row.archived ? "neutral" : "success"}
-          icon={row.archived ? Archive : CircleCheck}
-        >
-          {row.archived ? "Arquivada" : "Ativa"}
-        </StatusBadge>
-      ),
-    },
-  ];
 
   const actions = (row: BrandRow): DataTableAction<BrandRow>[] => [
     {
@@ -147,6 +107,8 @@ export function BrandsPage() {
         ]
       : []),
   ];
+
+  const rows = query.data?.rows ?? [];
 
   return (
     <div className="space-y-6">
@@ -211,72 +173,83 @@ export function BrandsPage() {
           />
         }
       />
-      <DataTable
-        caption="Marcas"
-        rows={query.data?.rows ?? []}
-        columns={columns}
-        rowKey={(row) => row.id}
-        rowLabel={(row) => row.name}
-        actionsMenu
-        actions={actions}
-        loading={query.isPending}
-        refreshing={query.isFetching}
-        error={query.error?.message ?? null}
-        onRetry={() => void query.refetch()}
-        empty={
-          <SearchableEmptyState
-            icon={Tag}
-            search={list.debouncedSearch}
-            onClearSearch={() => list.setSearch("")}
-            emptyTitle="Nenhuma marca ainda"
-            emptyDescription="Crie a primeira marca de um cliente."
-          />
-        }
-        pagination={{
-          page: list.page,
-          pageSize: PAGE_SIZE,
-          total: query.data?.total ?? 0,
-          onPageChange: list.setPage,
-        }}
-      />
-      <ConfirmDialog
-        open={archiving !== null}
-        onOpenChange={(open) => !open && setArchiving(null)}
-        title={archiving?.archived ? "Reativar marca" : "Arquivar marca"}
-        description={
-          archiving?.archived
-            ? "A marca volta a aceitar novos conteúdos."
-            : "A marca deixa de aceitar novos conteúdos. O histórico continua disponível."
-        }
-        confirmLabel={archiving?.archived ? "Reativar" : "Arquivar"}
-        busy={busy}
-        onConfirm={async () => {
-          if (archiving === null) return false;
-          const result = await run(
-            () => setBrandArchived({ data: { id: archiving.id, archived: !archiving.archived } }),
-            {
-              success: archiving.archived ? "Marca reativada." : "Marca arquivada.",
-              invalidate: [QueryKey.Brands.all()],
-            },
-          );
-          return result.ok;
-        }}
-      />
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(open) => !open && setDeleting(null)}
-        title={`Excluir “${deleting?.name ?? ""}”?`}
-        description="Esta ação não pode ser desfeita. Só é possível excluir marcas sem canais ou histórico."
-        confirmLabel="Excluir"
-        destructive
-        busy={busy}
-        onConfirm={async () => {
-          if (deleting === null) return false;
-          const result = await run(() => deleteBrand({ data: { id: deleting.id } }), {
-            success: "Marca excluída.",
-            invalidate: [QueryKey.Brands.all()],
-          });
-          return result.ok;
+      {query.isPending ? (
+        <div className={gridClass} aria-busy="true">
+          {Array.from({ length: 8 }, (_, index) => (
+            <Skeleton key={index} className="h-44 rounded-2xl" />
+          ))}
+        </div>
+      ) : query.isError ? (
+        <EmptyState
+          icon={Tag}
+          title="Não foi possível carregar as marcas"
+          description={query.error.message}
+          action={
+            <Button variant="outline" onClick={() => void query.refetch()}>
+              Tentar novamente
+            </Button>
+          }
+        />
+      ) : rows.length === 0 ? (
+        <SearchableEmptyState
+          icon={Tag}
+          search={list.debouncedSearch}
+          onClearSearch={() => list.setSearch("")}
+          emptyTitle="Nenhuma marca ainda"
+          emptyDescription="Crie a primeira marca de um cliente."
+        />
+      ) : (
+        <ul aria-label="Marcas" aria-busy={query.isFetching} className={gridClass}>
+          {rows.map((row) => (
+            <li key={row.id} className="flex">
+              <Card className="relative flex w-full flex-col items-center gap-2 p-5 text-center focus-within:ring-2 focus-within:ring-ring hover:border-primary">
+                <BrandAvatar name={row.name} logoUrl={row.logoUrl} size="xl" />
+                <Link
+                  to="/admin/marketing/brands/$brandId"
+                  params={{ brandId: row.id }}
+                  className="max-w-full truncate font-semibold after:absolute after:inset-0"
+                >
+                  {row.name}
+                </Link>
+                <p className="max-w-full truncate text-sm text-muted-foreground">
+                  {row.clientName}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {row.channelCount === 1 ? "1 canal" : `${row.channelCount} canais`}
+                </p>
+                {row.archived ? (
+                  <StatusBadge tone="neutral" icon={Archive}>
+                    Arquivada
+                  </StatusBadge>
+                ) : null}
+                <div className="absolute right-1 top-1">
+                  <DataTableRowActions
+                    row={row}
+                    label={row.name}
+                    actions={actions(row)}
+                    forceMenu
+                  />
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+      {query.data && query.data.total > 0 ? (
+        <PaginationBar
+          page={list.page}
+          pageSize={PAGE_SIZE}
+          total={query.data.total}
+          onPageChange={list.setPage}
+          disabled={query.isFetching}
+        />
+      ) : null}
+      <BrandLifecycleDialogs
+        archiving={archiving}
+        deleting={deleting}
+        onClose={() => {
+          setArchiving(null);
+          setDeleting(null);
         }}
       />
     </div>

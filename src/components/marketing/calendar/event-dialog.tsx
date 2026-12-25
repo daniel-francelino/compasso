@@ -3,7 +3,6 @@ import { CalendarRange } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { FormError } from "@/components/shared/admin/auth-shell";
-import { BrandSelect } from "@/components/shared/admin/brand-select";
 import { DateTimeField } from "@/components/shared/admin/date-time-field";
 import { FormDialog } from "@/components/shared/admin/form-dialog";
 import { SelectField, TextAreaField, TextField } from "@/components/shared/admin/form-fields";
@@ -12,15 +11,12 @@ import { DatePickerField } from "@/components/shared/ui/date-picker-field";
 import { Label } from "@/components/shared/ui/label";
 import { Switch } from "@/components/shared/ui/switch";
 import { useBrand } from "@/hooks/marketing/use-brand";
-import { useBrandOptions } from "@/hooks/shared/use-brand-options";
 import { useFormSubmit } from "@/hooks/shared/use-form-submit";
 import { type CalendarNote, saveCalendarNote } from "@/lib/marketing/calendar/notes.functions";
 import { saveNoteSchema } from "@/lib/marketing/calendar/schemas";
 import { CalendarEventType, CalendarNoteKind, CalendarNoteRepeat } from "@/lib/shared/enums";
 import { calendarEventTypeLabels, calendarNoteRepeatLabels } from "@/lib/shared/labels";
 import { QueryKey } from "@/lib/shared/query-keys";
-import { StoredKey, readStored, writeStored } from "@/lib/shared/stored-keys";
-import { z } from "zod";
 import { instantToLocalInput, plusMs, toIso } from "@/lib/shared/dates";
 
 const FALLBACK_ZONE = "America/Sao_Paulo";
@@ -28,7 +24,7 @@ const ONE_HOUR_MS = 3_600_000;
 
 export type EventDialogTarget = {
   day: string;
-  brandId: string | undefined;
+  brandId: string;
   note: CalendarNote | undefined;
 };
 
@@ -44,9 +40,7 @@ export function EventDialog({
   const queryClient = useQueryClient();
   const { formRef, errors, error, busy, submit } = useFormSubmit();
   const { note } = target;
-  const [brandId, setBrandId] = useState(
-    note?.brandId ?? target.brandId ?? readStored(StoredKey.CalendarBrand, z.string().uuid(), ""),
-  );
+  const brandId = note?.brandId ?? target.brandId;
   const [title, setTitle] = useState(note?.title ?? "");
   const [eventType, setEventType] = useState<CalendarEventType | null>(
     note?.eventType ?? CalendarEventType.Meeting,
@@ -61,7 +55,6 @@ export function EventDialog({
   const [description, setDescription] = useState(note?.description ?? "");
   const [internalNotes, setInternalNotes] = useState(note?.internalNotes ?? "");
   const [clientVisible, setClientVisible] = useState(note?.clientVisible ?? false);
-  const brands = useBrandOptions(note === undefined && target.brandId === undefined);
   const brand = useBrand(brandId, brandId !== "");
   const zone = note?.timezone ?? brand.data?.timezone ?? FALLBACK_ZONE;
   const multiDay = endDate !== null && endDate > noteDate;
@@ -113,20 +106,6 @@ export function EventDialog({
         },
       }}
     >
-      {note === undefined && target.brandId === undefined ? (
-        <BrandSelect
-          id="event-brand"
-          required
-          value={brandId}
-          onValueChange={(value) => {
-            setBrandId(value);
-            writeStored(StoredKey.CalendarBrand, value);
-          }}
-          placeholder="Escolha a marca"
-          brands={brands.data}
-          error={errors["brandId"]}
-        />
-      ) : null}
       <TextField
         id="event-title"
         label="Título"

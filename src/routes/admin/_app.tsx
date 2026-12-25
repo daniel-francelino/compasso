@@ -1,6 +1,6 @@
 import { Outlet, createFileRoute, redirect, useRouterState } from "@tanstack/react-router";
 import { AdminErrorPage, AdminNotFoundPage } from "@/components/shared/admin/admin-fallbacks";
-import { AdminBackoffice } from "@/components/shared/admin/admin-backoffice";
+import { BrandWorkspace } from "@/components/marketing/brands/brand-workspace";
 import { BreadcrumbProvider } from "@/components/shared/admin/page-header";
 import { UploadTrayProvider } from "@/components/shared/media/upload-tray-provider";
 import { useAdminSpace } from "@/hooks/shared/use-admin-space";
@@ -51,9 +51,9 @@ function AdminLayout() {
   return (
     <BreadcrumbProvider>
       <UploadTrayProvider>
-        <AdminBackoffice auth={auth} space={space} fullScreen={fullScreen} fullWidth={fullWidth}>
+        <BrandWorkspace auth={auth} space={space} fullScreen={fullScreen} fullWidth={fullWidth}>
           <Outlet />
-        </AdminBackoffice>
+        </BrandWorkspace>
       </UploadTrayProvider>
     </BreadcrumbProvider>
   );

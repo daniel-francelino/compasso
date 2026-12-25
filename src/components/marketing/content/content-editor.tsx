@@ -16,6 +16,7 @@ import { SubmitDialog } from "@/components/marketing/content/submit-dialog";
 import { FormError } from "@/components/shared/admin/auth-shell";
 import { ConfirmDialog } from "@/components/shared/admin/confirm-dialog";
 import { FormActions } from "@/components/shared/admin/form-actions";
+import { useRecordBrand } from "@/components/shared/admin/brand-scope-context";
 import { PageHeader } from "@/components/shared/admin/page-header";
 import { ReasonDialog } from "@/components/shared/admin/reason-dialog";
 import { StepNav } from "@/components/shared/admin/step-nav";
@@ -75,7 +76,7 @@ import { platformLabels } from "@/lib/shared/labels";
 import { QueryKey } from "@/lib/shared/query-keys";
 import { focusFirstInvalid } from "@/lib/shared/forms";
 import { unwrapResult } from "@/lib/shared/result-client";
-import { AppRoute } from "@/lib/shared/routes";
+import { brandPath } from "@/lib/shared/brands/brand-navigation";
 import { cn } from "@/lib/shared/utils";
 
 const FALLBACK_ZONE = "America/Sao_Paulo";
@@ -144,6 +145,8 @@ export function ContentEditor({
 
   const brands = useBrandOptions(isNew);
   const brand = useBrand(values.brandId, values.brandId !== "");
+  useRecordBrand(modal === undefined && !onSaved ? values.brandId : null);
+  const contentListPath = values.brandId ? brandPath(values.brandId, "content") : null;
   const zone = content?.brandTimezone ?? brand.data?.timezone ?? FALLBACK_ZONE;
   const channelsQuery = useQuery({
     queryKey: QueryKey.Channels.list(values.brandId, { status: "active" }),
@@ -374,7 +377,7 @@ export function ContentEditor({
           title={isNew ? "Novo conteúdo" : values.title || "Conteúdo"}
           middle={stepBar}
           breadcrumbs={[
-            { label: "Conteúdos", to: AppRoute.Content },
+            { label: "Conteúdos", ...(contentListPath ? { to: contentListPath } : {}) },
             { label: isNew ? "Novo conteúdo" : values.title || "Conteúdo" },
           ]}
           actions={

@@ -4,7 +4,6 @@ import type { ValueOf } from "@/lib/shared/utils";
 
 export const StoredKey = {
   CalendarView: "aura:calendar-view",
-  CalendarBrand: "aura:calendar-brand",
   CalendarRange: "aura:calendar-range",
   SidebarOpen: "aura:sidebar-open",
   LastSpace: "aura:last-space",

@@ -15,6 +15,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { RecordUnavailable } from "@/components/shared/admin/record-unavailable";
+import { useRecordBrand } from "@/components/shared/admin/brand-scope-context";
 import { PageHeader } from "@/components/shared/admin/page-header";
 import { ReasonDialog } from "@/components/shared/admin/reason-dialog";
 import { SectionCard } from "@/components/shared/admin/section-card";
@@ -42,6 +43,7 @@ import { signMediaUrls } from "@/lib/shared/media/media.functions";
 import { MediaVariant } from "@/lib/shared/media/schemas";
 import { QueryKey } from "@/lib/shared/query-keys";
 import { unwrapResult } from "@/lib/shared/result-client";
+import { brandPath } from "@/lib/shared/brands/brand-navigation";
 import { AppRoute } from "@/lib/shared/routes";
 
 type TimelineEvent = { key: string; at: string; text: string };
@@ -98,14 +100,16 @@ export function ApprovalDetailPage({ requestId }: { requestId: string }) {
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
+  useRecordBrand(query.data?.brandId);
+
   if (query.isPending) return <PageSkeleton />;
   if (query.isError) {
     return (
       <RecordUnavailable
         title="Pedido não encontrado"
         message="Ele não existe ou você não tem acesso."
-        backTo={AppRoute.Content}
-        backLabel="Voltar para conteúdos"
+        backTo={AppRoute.Brands}
+        backLabel="Voltar para marcas"
       />
     );
   }
@@ -121,7 +125,10 @@ export function ApprovalDetailPage({ requestId }: { requestId: string }) {
       <PageHeader
         title={snapshot.title}
         description={`${request.brandName} · ${approvalStageLabels[request.stage]} · Versão ${request.revision.revisionNo}`}
-        breadcrumbs={[{ label: "Conteúdos", to: AppRoute.Content }, { label: snapshot.title }]}
+        breadcrumbs={[
+          { label: "Conteúdos", to: brandPath(request.brandId, "content") },
+          { label: snapshot.title },
+        ]}
         actions={
           <>
             <RequestStatusBadge status={request.status} />

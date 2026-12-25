@@ -1,7 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Save } from "lucide-react";
+import { useRouter } from "@tanstack/react-router";
+import { Archive, Save, Trash2, Undo2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { BrandLifecycleDialogs } from "@/components/marketing/brands/brand-lifecycle-dialogs";
 import { FormError } from "@/components/shared/admin/auth-shell";
 import { FormActions } from "@/components/shared/admin/form-actions";
 import { SelectField, TextField } from "@/components/shared/admin/form-fields";
@@ -13,7 +15,11 @@ import { useFormSubmit } from "@/hooks/shared/use-form-submit";
 import { useUnsavedChanges } from "@/hooks/shared/use-unsaved-changes";
 import { type BrandDetail, saveBrand } from "@/lib/marketing/brands/brands.functions";
 import { saveBrandSchema } from "@/lib/marketing/brands/schemas";
+import { Action } from "@/lib/shared/auth/actions";
+import { can } from "@/lib/shared/auth/permissions";
+import { useAuth } from "@/lib/shared/auth/use-auth";
 import { QueryKey } from "@/lib/shared/query-keys";
+import { AppRoute } from "@/lib/shared/routes";
 import { timezoneOptions } from "@/lib/shared/timezones";
 
 function SettingsForm({ brand }: { brand: BrandDetail }) {
@@ -92,6 +98,44 @@ function SettingsForm({ brand }: { brand: BrandDetail }) {
   );
 }
 
+function LifecycleCard({ brand }: { brand: BrandDetail }) {
+  const auth = useAuth();
+  const router = useRouter();
+  const [pending, setPending] = useState<"archive" | "delete" | null>(null);
+  const hasChannels = brand.channelCount > 0;
+
+  return (
+    <SectionCard as="div" title="Situação da marca" className="max-w-2xl">
+      <p className="text-sm text-muted-foreground">
+        {brand.archived
+          ? "Marca arquivada: não aceita novos conteúdos. O histórico continua disponível."
+          : "Arquivar impede novos conteúdos e mantém todo o histórico."}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => setPending("archive")}>
+          {brand.archived ? <Undo2 aria-hidden="true" /> : <Archive aria-hidden="true" />}
+          {brand.archived ? "Reativar marca" : "Arquivar marca"}
+        </Button>
+        {can(auth, Action.Brands.Delete) ? (
+          <Button variant="outline" disabled={hasChannels} onClick={() => setPending("delete")}>
+            <Trash2 aria-hidden="true" />
+            Excluir marca
+          </Button>
+        ) : null}
+      </div>
+      {can(auth, Action.Brands.Delete) && hasChannels ? (
+        <p className="text-xs text-muted-foreground">Marcas com canais não podem ser excluídas.</p>
+      ) : null}
+      <BrandLifecycleDialogs
+        archiving={pending === "archive" ? brand : null}
+        deleting={pending === "delete" ? brand : null}
+        onClose={() => setPending(null)}
+        onDeleted={() => router.navigate({ to: AppRoute.Brands })}
+      />
+    </SectionCard>
+  );
+}
+
 export function BrandSettingsTab({ brandId }: { brandId: string }) {
   const query = useBrand(brandId);
 
@@ -100,6 +144,7 @@ export function BrandSettingsTab({ brandId }: { brandId: string }) {
   return (
     <div className="space-y-6">
       <SettingsForm key={brand.version} brand={brand} />
+      <LifecycleCard brand={brand} />
     </div>
   );
 }

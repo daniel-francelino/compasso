@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import {
   type ContentModalChrome,
   ContentEditor,
@@ -14,8 +13,6 @@ import { QueryKey } from "@/lib/shared/query-keys";
 import { unwrapResult } from "@/lib/shared/result-client";
 import { richDocFromPlain } from "@/lib/shared/rich-text/types";
 import { AppRoute } from "@/lib/shared/routes";
-import { StoredKey, readStored } from "@/lib/shared/stored-keys";
-import { z } from "zod";
 
 function ExistingContent({
   itemId,
@@ -36,8 +33,8 @@ function ExistingContent({
       <RecordUnavailable
         title="Conteúdo não encontrado"
         message="Ele não existe ou você não tem acesso."
-        backTo={AppRoute.Content}
-        backLabel="Voltar para conteúdos"
+        backTo={AppRoute.Brands}
+        backLabel="Voltar para marcas"
       />
     );
   }
@@ -72,13 +69,8 @@ function NewContent({
       unwrapResult(await getCalendarNote({ data: { id: sourceNoteId ?? "" } })).note,
     enabled: sourceNoteId !== undefined,
   });
-  const [rememberedBrand, setRememberedBrand] = useState<string | null>(null);
-  useEffect(() => {
-    setRememberedBrand(readStored(StoredKey.CalendarBrand, z.string().uuid(), ""));
-  }, []);
-  if (rememberedBrand === null) return <ContentEditorSkeleton isNew />;
   if (sourceNoteId !== undefined && note.isPending) return <ContentEditorSkeleton isNew />;
-  const seed = emptyDraft(note.data?.brandId ?? brandId ?? rememberedBrand);
+  const seed = emptyDraft(note.data?.brandId ?? brandId ?? "");
   if (note.data) {
     seed.title = note.data.title;
     seed.planSummary = richDocFromPlain(note.data.description ?? "");

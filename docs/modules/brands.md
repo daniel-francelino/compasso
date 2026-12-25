@@ -49,17 +49,17 @@ Rules:
 
 ## Screens and flows
 
-Routes: `/admin/marketing/brands`, `/admin/marketing/brands/new`, `/admin/marketing/brands/$brandId` with tabs.
+Routes: `/admin/marketing/brands`, `/admin/marketing/brands/new`, `/admin/marketing/brands/$brandId` with one page per section of the brand workspace ([../standards/admin-layout-and-standards.md](../standards/admin-layout-and-standards.md) section 6).
 
-Brand detail routes use the full available content width. The content and calendar tabs follow the same full-width layout as their standalone screens. During navigation, the current layout width stays in place until the brand detail route and its brand data are ready.
+Brand pages use the full available content width. During navigation, the current layout width stays in place until the brand route and its data are ready.
 
-- **List:** brand, client, channels, status, pending approvals, next planned post. Filters by client, status and channel platform. Each row has a three-dot actions menu for opening the brand, editing its settings, archiving/reactivating and deleting when permitted. Main action "Nova marca" (needs a client; offers to create one).
-- **Brand context:** once a brand is open, the header shows the brand and a switcher (the global selector of [../standards/admin-layout-and-standards.md](../standards/admin-layout-and-standards.md) section 6 also follows it); the URL carries it (`/brands/$brandId/...`). Tabs: **Visão geral**, **Canais** ([channels.md](channels.md)), **Conteúdos** ([content.md](content.md)), **Calendário** ([calendar.md](calendar.md)), **Biblioteca** (filtered to the brand), **Membros**, **Identidade**, **Configurações**. In the "Conteúdos" tab, each row has a three-dot actions menu including "Editar conteúdo"; editing opens full screen and saving keeps the person on this tab.
+- **List:** cards with logo, name, client, channel count and "Arquivada". Server search, filters by client, status and channel platform, pagination. The card opens the brand; a three-dot menu opens, edits, archives or reactivates and deletes when permitted. Main action "Nova marca" (needs a client; offers to create one).
+- **Brand workspace:** the sidebar shows the brand menu (layout standard section 6): Visão geral, Conteúdos ([content.md](content.md)), Calendário ([calendar.md](calendar.md)), Biblioteca, Métricas, Feedbacks, Identidade, Canais ([channels.md](channels.md)), Membros, Configurações. There are no tabs.
 - **Overview:** pending approvals, content by status, next deadlines, recent activity, members count, channels with their status. When the person can update clients, clicking the client name opens the existing client form in a full-screen dialog; saving keeps the brand overview open.
 - **Members tab:** table of members with kind, `can_decide`, status; actions "Convidar", "Adicionar membro existente", "Alterar permissão de decisão", "Revogar". External members are shown with an "Externo" badge.
 - **Identity tab:** form with guideline fields and the logo field (picks an image of this brand from the library, or removes it; the logo is a `brand_identity` usage of its media version, so the file cannot be deleted while it is the logo).
 - **Brand select:** wherever a person chooses a brand (filters, forms, the sidebar) the shared `BrandSelect` is used: avatar plus name in the list and in the closed field. A raw `SelectField` with brand names is not allowed.
-- **Settings tab:** name, time zone, archive/reactivate.
+- **Settings page:** name, time zone, archive/reactivate and delete.
 - **Archive:** blocks new content and new planning; keeps all history; active channels and pending approvals are listed first and must be resolved or explicitly cancelled. A brand with approved but unpublished contents warns before archiving.
 
 ## Rules

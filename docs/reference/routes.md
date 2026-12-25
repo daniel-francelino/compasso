@@ -57,23 +57,24 @@ Reserved first segments (cannot be page slugs): `admin`, `portal`, `api`, `asset
 | `/admin/marketing/clients/$clientId` | `clients.view` | clients |
 | `/admin/marketing/brands` | `brands.view` | brands |
 | `/admin/marketing/brands/new` | `brands.create` | brands |
-| `/admin/marketing/brands/$brandId` | `brands.view` | brands (overview tab) |
+| `/admin/marketing/brands/$brandId` | `brands.view` | brands (overview page) |
 | `/admin/marketing/brands/$brandId/channels` | `channels.view` | channels |
-| `/admin/marketing/brands/$brandId/metrics` | `metrics.view` | metrics (tab; search params `channel`, `preset`, `from`, `to`, `compare`, `rankBy`, `view`) |
+| `/admin/marketing/brands/$brandId/metrics` | `metrics.view` | metrics (page; search params `channel`, `preset`, `from`, `to`, `compare`, `rankBy`, `view`) |
 | `/admin/marketing/brands/$brandId/metrics-report/$reportId` | `metrics.view` (edit: `metrics.report`) | metrics (report builder and read-only view) |
 | `/admin/marketing/instagram/callback` | `channels.connect` | instagram-publishing (OAuth return page; search params `code`, `state`, `error`) |
 | `/admin/marketing/brands/$brandId/content` | `content.view` | content |
 | `/admin/marketing/brands/$brandId/calendar` | `calendar.view` | calendar |
 | `/admin/marketing/brands/$brandId/library` | `media.view` | media-library (filtered) |
+| `/admin/marketing/brands/$brandId/feedback` | `feedback.view` | feedback (one brand) |
 | `/admin/marketing/brands/$brandId/members` | `brands.view` (edit: `brands.manage_members`) | brands |
 | `/admin/marketing/brands/$brandId/identity` | `brands.view` (edit: `brands.update`) | brands |
 | `/admin/marketing/brands/$brandId/settings` | `brands.update` | brands |
 | `/admin/marketing/feedback` | `feedback.view` | feedback (cards; search params `status` = `answered` or `pending`, `brand`, `period` = `YYYY-MM`, `attention` = `1`, `page`) |
-| `/admin/marketing/content` | `content.view` | content (all authorized brands) |
+| `/admin/marketing/content` | `content.view` | redirects to the brand list |
 | `/admin/marketing/content/$itemId` | `content.view` | content |
 | `/admin/marketing/content/new` | `content.create` | content (editor for a new content; search `brand`, `note`, `day`) |
 | `/admin/marketing/approvals/$requestId` | `approvals.view` | approvals |
-| `/admin/marketing/calendar` | `calendar.view` | calendar |
+| `/admin/marketing/calendar` | `calendar.view` | redirects to the brand list |
 
 ### Site and CMS (group `(cms)`)
 

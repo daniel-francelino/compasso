@@ -10,9 +10,11 @@ import {
   visibleGroups,
 } from "@/components/shared/admin/nav-config";
 import { useBreadcrumbItems } from "@/components/shared/admin/breadcrumb-context";
+import { brandNavSections } from "@/components/shared/admin/brand-nav";
 import { NotificationBell } from "@/components/shared/notifications/notification-bell";
 import { Toaster } from "@/components/shared/ui/sonner";
 import { useAvatarUrls } from "@/hooks/shared/use-avatar-urls";
+import { brandTrail } from "@/lib/shared/brands/brand-navigation";
 import { useSignOut } from "@/lib/shared/auth/use-sign-out";
 import type { AuthState } from "@/lib/shared/auth/types";
 import { Space } from "@/lib/shared/enums";
@@ -38,6 +40,7 @@ type AdminBackofficeProps = {
   space: AdminSpace;
   fullScreen: boolean;
   fullWidth: boolean;
+  brand?: { id: string; name: string; header: ReactNode } | undefined;
   children: ReactNode;
 };
 
@@ -46,6 +49,7 @@ export function AdminBackoffice({
   space,
   fullScreen,
   fullWidth,
+  brand,
   children,
 }: AdminBackofficeProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -53,10 +57,12 @@ export function AdminBackoffice({
   const avatars = useAvatarUrls([auth.profile?.id]);
   const crumbs = useBreadcrumbItems();
 
-  const sections: NavSection[] = visibleGroups(auth, space).map((group) => ({
-    ...(group.label ? { label: group.label } : {}),
-    items: group.items.map(toLibraryItem),
-  }));
+  const sections: NavSection[] = brand
+    ? brandNavSections(auth, brand.id)
+    : visibleGroups(auth, space).map((group) => ({
+        ...(group.label ? { label: group.label } : {}),
+        items: group.items.map(toLibraryItem),
+      }));
 
   const spaces = availableSpaces(auth).map((entry) => ({
     id: entry.key,
@@ -79,18 +85,22 @@ export function AdminBackoffice({
       fullScreen={fullScreen}
       fullWidth={fullWidth}
       logo={
-        <div className="grid gap-0.5">
-          <img
-            src="/aura-creative-logo.png"
-            alt="Aura Creative"
-            className="h-auto w-32 px-2 pt-1"
-          />
-        </div>
+        brand ? (
+          brand.header
+        ) : (
+          <div className="grid gap-0.5">
+            <img
+              src="/aura-creative-logo.png"
+              alt="Aura Creative"
+              className="h-auto w-32 px-2 pt-1"
+            />
+          </div>
+        )
       }
       {...(user ? { user } : {})}
       userItems={userItems}
       onSignOut={signOut}
-      breadcrumbs={crumbs}
+      breadcrumbs={brand ? brandTrail(crumbs, brand) : crumbs}
       spaces={spaces}
       currentSpace={space}
       topbarActions={auth.user ? <NotificationBell userId={auth.user.id} /> : null}

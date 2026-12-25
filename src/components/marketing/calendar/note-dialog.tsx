@@ -3,27 +3,23 @@ import { CalendarDays, Lightbulb } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { FormError } from "@/components/shared/admin/auth-shell";
-import { BrandSelect } from "@/components/shared/admin/brand-select";
 import { FormDialog } from "@/components/shared/admin/form-dialog";
 import { SelectField, TextAreaField, TextField } from "@/components/shared/admin/form-fields";
 import { InfoTip } from "@/components/shared/admin/info-tip";
 import { DatePickerField } from "@/components/shared/ui/date-picker-field";
 import { Label } from "@/components/shared/ui/label";
 import { Switch } from "@/components/shared/ui/switch";
-import { useBrandOptions } from "@/hooks/shared/use-brand-options";
 import { useFormSubmit } from "@/hooks/shared/use-form-submit";
 import { type CalendarNote, saveCalendarNote } from "@/lib/marketing/calendar/notes.functions";
 import { saveNoteSchema } from "@/lib/marketing/calendar/schemas";
 import { CalendarNoteKind, CalendarNoteRepeat } from "@/lib/shared/enums";
 import { calendarNoteKindLabels, calendarNoteRepeatLabels } from "@/lib/shared/labels";
 import { QueryKey } from "@/lib/shared/query-keys";
-import { StoredKey, readStored, writeStored } from "@/lib/shared/stored-keys";
-import { z } from "zod";
 
 export type NoteDialogTarget = {
   kind: CalendarNoteKind;
   day: string;
-  brandId: string | undefined;
+  brandId: string;
   note: CalendarNote | undefined;
 };
 
@@ -37,15 +33,12 @@ export function NoteDialog({
   const queryClient = useQueryClient();
   const { formRef, errors, error, busy, submit } = useFormSubmit();
   const { note } = target;
-  const [brandId, setBrandId] = useState(
-    note?.brandId ?? target.brandId ?? readStored(StoredKey.CalendarBrand, z.string().uuid(), ""),
-  );
+  const brandId = note?.brandId ?? target.brandId;
   const [title, setTitle] = useState(note?.title ?? "");
   const [noteDate, setNoteDate] = useState(note?.noteDate ?? target.day);
   const [repeat, setRepeat] = useState<CalendarNoteRepeat>(note?.repeat ?? CalendarNoteRepeat.None);
   const [description, setDescription] = useState(note?.description ?? "");
   const [clientVisible, setClientVisible] = useState(note?.clientVisible ?? false);
-  const brands = useBrandOptions(note === undefined && target.brandId === undefined);
   const isIdea = target.kind === CalendarNoteKind.Idea;
   const kindLabel = calendarNoteKindLabels[target.kind].toLowerCase();
 
@@ -89,20 +82,6 @@ export function NoteDialog({
         },
       }}
     >
-      {note === undefined && target.brandId === undefined ? (
-        <BrandSelect
-          id="note-brand"
-          required
-          value={brandId}
-          onValueChange={(value) => {
-            setBrandId(value);
-            writeStored(StoredKey.CalendarBrand, value);
-          }}
-          placeholder="Escolha a marca"
-          brands={brands.data}
-          error={errors["brandId"]}
-        />
-      ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <DatePickerField
           id="note-date"

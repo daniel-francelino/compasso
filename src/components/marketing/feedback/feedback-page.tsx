@@ -40,7 +40,7 @@ const tabs = [
   { value: FeedbackListStatus.Pending, label: "Sem resposta", icon: Hourglass },
 ];
 
-export function FeedbackPage() {
+export function FeedbackPage({ fixedBrandId }: { fixedBrandId?: string }) {
   const list = useListState<string>(FeedbackListStatus.Answered);
   const [selected, setSelected] = useState<FeedbackCardData | null>(null);
   const brands = useBrandOptions();
@@ -52,7 +52,7 @@ export function FeedbackPage() {
       ? FeedbackListStatus.Pending
       : FeedbackListStatus.Answered;
   const attention = list.filters.attention === ATTENTION;
-  const brandId = list.filters.brand;
+  const brandId = fixedBrandId ?? list.filters.brand;
   const filters = {
     ...(brandId ? { brandId } : {}),
     periodMonth: period,
@@ -85,7 +85,7 @@ export function FeedbackPage() {
       <PageHeader
         title="Feedbacks"
         description="Como os clientes avaliam o trabalho de cada mês. A pesquisa abre no portal do cliente."
-        breadcrumbs={[{ label: "Feedbacks" }]}
+        breadcrumbs={fixedBrandId ? undefined : [{ label: "Feedbacks" }]}
       />
       <ListToolbar
         search=""

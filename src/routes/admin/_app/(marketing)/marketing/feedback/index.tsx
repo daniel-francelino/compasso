@@ -9,5 +9,5 @@ export const Route = createFileRoute("/admin/_app/(marketing)/marketing/feedback
   beforeLoad: ({ context }) => requireAction(context, Action.Feedback.View),
   validateSearch: listSearchSchema,
   pendingComponent: ListSkeleton,
-  component: FeedbackPage,
+  component: () => <FeedbackPage />,
 });

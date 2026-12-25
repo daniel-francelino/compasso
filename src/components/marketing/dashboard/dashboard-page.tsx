@@ -42,7 +42,6 @@ import { PeriodPreset } from "@/lib/shared/metrics/period";
 import { dashboardReasonLabels, editorialStatusLabels, platformLabels } from "@/lib/shared/labels";
 import { QueryKey } from "@/lib/shared/query-keys";
 import { unwrapResult } from "@/lib/shared/result-client";
-import { AppRoute } from "@/lib/shared/routes";
 
 const ALL = "all";
 const DEFAULT_ZONE = "America/Sao_Paulo";
@@ -313,6 +312,28 @@ function StatusIcon({ status }: { status: EditorialStatus }) {
   return <Icon className="size-3.5 shrink-0" aria-hidden="true" />;
 }
 
+function CountTile({
+  brandId,
+  status,
+  children,
+}: {
+  brandId: string | undefined;
+  status: string;
+  children: ReactNode;
+}) {
+  if (brandId === undefined) return <div>{children}</div>;
+  return (
+    <Link
+      to="/admin/marketing/brands/$brandId/content"
+      params={{ brandId }}
+      search={{ editorial: status }}
+      className="block text-primary underline-offset-4 hover:underline"
+    >
+      {children}
+    </Link>
+  );
+}
+
 function CountsBlock({ brandId }: { brandId: string | undefined }) {
   const query = useQuery({
     queryKey: QueryKey.Dashboard.counts(brandId),
@@ -334,11 +355,7 @@ function CountsBlock({ brandId }: { brandId: string | undefined }) {
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {statuses.map((status) => (
           <li key={status} className="rounded-xl border border-border p-3">
-            <Link
-              to={AppRoute.Content}
-              search={{ editorial: status, ...(brandId ? { brand: brandId } : {}) }}
-              className="block text-primary underline-offset-4 hover:underline"
-            >
+            <CountTile brandId={brandId} status={status}>
               <span className="block text-2xl font-semibold text-foreground">
                 {query.data?.[status] ?? 0}
               </span>
@@ -346,7 +363,7 @@ function CountsBlock({ brandId }: { brandId: string | undefined }) {
                 <StatusIcon status={status} />
                 {editorialStatusLabels[status]}
               </span>
-            </Link>
+            </CountTile>
           </li>
         ))}
       </ul>

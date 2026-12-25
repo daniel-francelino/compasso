@@ -12,5 +12,5 @@ export const Route = createFileRoute("/admin/_app/(marketing)/marketing/brands/$
 
 function BrandContentRoute() {
   const { brandId } = Route.useParams();
-  return <ContentPage fixedBrandId={brandId} />;
+  return <ContentPage brandId={brandId} />;
 }

@@ -111,7 +111,7 @@ Route: `/admin/marketing/feedback`, guard `feedback.view`, menu item "Feedbacks"
 
 | Param | Values | Default |
 |---|---|---|
-| `brand` | A brand the person can see, or all. Once the global brand selector exists ([../standards/admin-layout-and-standards.md](../standards/admin-layout-and-standards.md) section 6) it comes from the selector and the page's own brand filter is removed | All |
+| `brand` | A brand the person can see, or all. Inside a brand workspace the brand comes from the route and there is no filter | All |
 | `period` | A closed month (`YYYY-MM`) | The latest closed month |
 | `status` | `answered`, `pending` (contacts who have not answered, including snoozed and declined) | `answered` |
 | `attention` | `true` shows only overall score 2 or lower | Off |

@@ -12,6 +12,7 @@ import { RecordUnavailable } from "@/components/shared/admin/record-unavailable"
 import { EmptyState } from "@/components/shared/admin/empty-state";
 import { TextField } from "@/components/shared/admin/form-fields";
 import { TagInputField } from "@/components/shared/admin/tag-input-field";
+import { useRecordBrand } from "@/components/shared/admin/brand-scope-context";
 import { PageHeader } from "@/components/shared/admin/page-header";
 import { SectionCard } from "@/components/shared/admin/section-card";
 import { PageSkeleton } from "@/components/shared/admin/skeletons";
@@ -169,6 +170,8 @@ export function MediaDetailPage({ assetId }: { assetId: string }) {
     queryKey: QueryKey.Media.detail(assetId),
     queryFn: async () => unwrapResult(await getMedia({ data: { id: assetId } })),
   });
+
+  useRecordBrand(query.data?.asset.brandId);
 
   if (query.isPending) return <PageSkeleton />;
   if (query.isError) {

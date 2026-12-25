@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BrandLayout } from "@/components/marketing/brands/brand-layout";
+import { BrandGate } from "@/components/marketing/brands/brand-gate";
 import { PageSkeleton } from "@/components/shared/admin/skeletons";
 import { brandQueryOptions } from "@/hooks/marketing/use-brand";
 import { Action } from "@/lib/shared/auth/actions";
@@ -17,5 +17,5 @@ export const Route = createFileRoute("/admin/_app/(marketing)/marketing/brands/$
 
 function BrandRoute() {
   const { brandId } = Route.useParams();
-  return <BrandLayout brandId={brandId} />;
+  return <BrandGate brandId={brandId} />;
 }

@@ -3,7 +3,6 @@ import {
   BellRing,
   Building2,
   Briefcase,
-  CalendarDays,
   FileText,
   Globe,
   History,
@@ -94,19 +93,6 @@ export const navGroups: NavGroup[] = [
       { title: "Clientes", icon: Building2, to: AppRoute.Clients, action: Action.Clients.View },
       { title: "Marcas", icon: Tag, to: AppRoute.Brands, action: Action.Brands.View },
       { title: "Feedbacks", icon: Star, to: AppRoute.Feedback, action: Action.Feedback.View },
-    ],
-  },
-  {
-    space: Space.Marketing,
-    label: "Produção",
-    items: [
-      { title: "Conteúdos", icon: FileText, to: AppRoute.Content, action: Action.Content.View },
-      {
-        title: "Calendário",
-        icon: CalendarDays,
-        to: AppRoute.Calendar,
-        action: Action.Calendar.View,
-      },
     ],
   },
   {
