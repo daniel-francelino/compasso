@@ -1,6 +1,6 @@
 begin;
 
-select plan(40);
+select plan(73);
 
 create function pg_temp.act_as(p_user uuid) returns void language plpgsql as $$
 begin
@@ -322,6 +322,270 @@ select throws_ok(
   '23503',
   'an attempt cannot carry another brand'
 );
+
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b1');
+select set_config('t.draft', public.content_item_save(format(
+  '{"brand_id":"%s","title":"Sem aprovacao","caption":{"text":"oi"},"channels":[{"channel_id":"%s","format":"image","planned_at":"2026-01-10T12:00:00-03:00","planned_timezone":"America/Sao_Paulo"}]}',
+  current_setting('t.brand'), current_setting('t.channel')
+)::jsonb) ->> 'id', true);
+select set_config('t.planonly', public.content_item_save(format(
+  '{"brand_id":"%s","title":"So planejamento","plan_summary":{"type":"doc"},"channels":[{"channel_id":"%s","format":"image","planned_at":"2026-01-10T12:00:00-03:00","planned_timezone":"America/Sao_Paulo"}]}',
+  current_setting('t.brand'), current_setting('t.channel')
+)::jsonb) ->> 'id', true);
+select public.approve_on_behalf(current_setting('t.planonly')::uuid, null, (select version from public.content_items where id = current_setting('t.planonly')::uuid));
+reset role;
+select public.channel_connection_store(
+  current_setting('t.channel')::uuid, '00000000-0000-0000-0000-0000000000b1'::uuid,
+  '{"external_account_id":"17841400000","username":"aurora.cafe","account_type":"BUSINESS"}'::jsonb,
+  'ciphertext-ciphertext-ciphertext-1', now() + interval '60 days', array['instagram_content_publish']
+);
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b1');
+select public.channel_row_set_publish_mode(pg_temp.row_of(current_setting('t.draft')), 'automatic', pg_temp.ver_of(current_setting('t.draft')));
+select public.channel_row_set_publish_mode(pg_temp.row_of(current_setting('t.planonly')), 'automatic', pg_temp.ver_of(current_setting('t.planonly')));
+select throws_ok(
+  format($$select public.channel_row_publish_now('%s'::uuid, %s)$$, pg_temp.row_of(current_setting('t.draft')), pg_temp.ver_of(current_setting('t.draft'))),
+  'not_approved',
+  'an unapproved content cannot be published now'
+);
+select throws_ok(
+  format($$select public.channel_row_publish_now('%s'::uuid, %s)$$, pg_temp.row_of(current_setting('t.planonly')), pg_temp.ver_of(current_setting('t.planonly'))),
+  'not_approved',
+  'an approval of the planning only is not enough to publish now'
+);
+
+select set_config('t.gone', pg_temp.make_item('Cancelado', '2026-01-10T12:00:00-03:00', current_setting('t.channel'))::text, true);
+select public.channel_row_set_publish_mode(pg_temp.row_of(current_setting('t.gone')), 'automatic', pg_temp.ver_of(current_setting('t.gone')));
+select public.content_item_cancel(current_setting('t.gone')::uuid, 'Nao vai sair');
+select throws_ok(
+  format($$select public.channel_row_publish_now('%s'::uuid, %s)$$, pg_temp.row_of(current_setting('t.gone')), pg_temp.ver_of(current_setting('t.gone'))),
+  'transition_not_allowed',
+  'a cancelled content cannot be published now'
+);
+
+select set_config('t.added', pg_temp.make_item('Linha nova', '2026-01-10T12:00:00-03:00', current_setting('t.channel'))::text, true);
+select set_config('t.format', pg_temp.make_item('Formato mudado', '2026-01-10T12:00:00-03:00', current_setting('t.channel'))::text, true);
+select set_config('t.day', pg_temp.make_item('Dia mudado', '2026-01-10T12:00:00-03:00', current_setting('t.channel'))::text, true);
+select set_config('t.time', pg_temp.make_item('Hora mudada', '2026-01-10T12:00:00-03:00', current_setting('t.channel'))::text, true);
+select set_config('t.addedrow', pg_temp.row_of(current_setting('t.added'))::text, true);
+select public.channel_row_set_publish_mode(pg_temp.row_of(current_setting('t.added')), 'automatic', pg_temp.ver_of(current_setting('t.added')));
+select public.channel_row_set_publish_mode(pg_temp.row_of(current_setting('t.format')), 'automatic', pg_temp.ver_of(current_setting('t.format')));
+select public.channel_row_set_publish_mode(pg_temp.row_of(current_setting('t.day')), 'automatic', pg_temp.ver_of(current_setting('t.day')));
+select public.channel_row_set_publish_mode(pg_temp.row_of(current_setting('t.time')), 'automatic', pg_temp.ver_of(current_setting('t.time')));
+select public.channel_row_publish_now(pg_temp.row_of(current_setting('t.time')), pg_temp.ver_of(current_setting('t.time')));
+reset role;
+select ok(
+  (select publish_retry_at is not null from public.content_channels where id = pg_temp.row_of(current_setting('t.time'))),
+  'publishing now records the retry time'
+);
+update public.content_channels set planned_at = '2026-01-10T15:00:00-03:00'
+where id = pg_temp.row_of(current_setting('t.time'));
+select is(
+  (select publish_retry_at from public.content_channels where id = pg_temp.row_of(current_setting('t.time'))),
+  null,
+  'changing the planned time drops the retry time'
+);
+insert into public.content_channels (brand_id, content_item_id, channel_id, format, planned_at, planned_timezone, publication_status, publish_mode, position)
+select brand_id, content_item_id, channel_id, format, planned_at, planned_timezone, 'planned', 'automatic', 1
+from public.content_channels where id = current_setting('t.addedrow')::uuid;
+update public.content_channels set format = 'story' where id = pg_temp.row_of(current_setting('t.format'));
+update public.content_channels set planned_at = '2026-01-11T12:00:00-03:00' where id = pg_temp.row_of(current_setting('t.day'));
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b1');
+select throws_ok(
+  format($$select public.channel_row_publish_now('%s'::uuid, %s)$$, pg_temp.row_of(current_setting('t.day')), pg_temp.ver_of(current_setting('t.day'))),
+  'publish_version_mismatch',
+  'a row moved to another day cannot be published now'
+);
+reset role;
+select set_config('t.work2', public.publish_work(50, 1000000)::text, true);
+select is(
+  jsonb_array_length(current_setting('t.work2')::jsonb -> 'claimed'),
+  2,
+  'only the rows of the approved version are claimed'
+);
+select is(
+  (select last_error_code from public.content_channels where content_item_id = current_setting('t.added')::uuid and position = 1),
+  'publish_version_mismatch',
+  'a row added after the approval fails'
+);
+select is(
+  (select last_error_code from public.content_channels where id = pg_temp.row_of(current_setting('t.format'))),
+  'publish_version_mismatch',
+  'a changed format fails'
+);
+select is(
+  (select last_error_code from public.content_channels where id = pg_temp.row_of(current_setting('t.day'))),
+  'publish_version_mismatch',
+  'a changed day fails'
+);
+select is(
+  (select auto_publish_state from public.content_channels where id = pg_temp.row_of(current_setting('t.time'))),
+  'publishing',
+  'another time on the approved day is claimed'
+);
+
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b1');
+select public.brand_member_set(current_setting('t.brand')::uuid, '00000000-0000-0000-0000-0000000000d1', 'external', true, 'active');
+select set_config('compasso.publish_job', 'off', true);
+select throws_ok(
+  format($$select public.reopen_content('%s'::uuid, 'Trocar o texto')$$, current_setting('t.time')),
+  'publish_in_progress',
+  'a content being published cannot be reopened'
+);
+select throws_ok(
+  format(
+    $$select public.reschedule_channel('%s'::uuid, '2026-02-01T12:00:00-03:00', 'America/Sao_Paulo', %s)$$,
+    (select id from public.content_channels where content_item_id = current_setting('t.added')::uuid and position = 1),
+    (select version from public.content_channels where content_item_id = current_setting('t.added')::uuid and position = 1)
+  ),
+  'publish_in_progress',
+  'a sibling row cannot be rescheduled while another one is being published'
+);
+select lives_ok(
+  format($$select public.reopen_content('%s'::uuid, 'Trocar o dia')$$, current_setting('t.day')),
+  'a failed content can be reopened'
+);
+reset role;
+select is(
+  (select coalesce(auto_publish_state, '') || coalesce(last_error_code, '') from public.content_channels where id = pg_temp.row_of(current_setting('t.day'))),
+  '',
+  'reopening clears the failure'
+);
+
+alter table public.content_items disable trigger content_items_publish_guard;
+update public.content_items set approved_revision_id = null where id = current_setting('t.time')::uuid;
+update public.publish_attempts set leased_until = now() - interval '1 minute' where status = 'claimed';
+alter table public.content_items enable trigger content_items_publish_guard;
+select set_config('t.work3', public.publish_work(50, 1000000)::text, true);
+select is(
+  jsonb_array_length(current_setting('t.work3')::jsonb -> 'inflight'),
+  1,
+  'an attempt without approval does not reach the work list'
+);
+select ok(
+  not exists (
+    select 1 from jsonb_array_elements(current_setting('t.work3')::jsonb -> 'inflight') e
+    where jsonb_typeof(e.value) <> 'object'
+  ),
+  'the work list never carries an empty payload'
+);
+select is(
+  (select last_error_code from public.content_channels where id = pg_temp.row_of(current_setting('t.time'))),
+  'publish_version_mismatch',
+  'and its row is failed'
+);
+
+select set_config('t.kept', current_setting('t.addedrow'), true);
+select set_config('t.work4', (
+  select e.value -> 'attempt' ->> 'id' from jsonb_array_elements(current_setting('t.work2')::jsonb -> 'claimed') e
+  where e.value ->> 'row_id' = current_setting('t.kept')
+), true);
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b1');
+select throws_ok(
+  format($$delete from public.content_channels where id = '%s'$$, current_setting('t.kept')),
+  '42501',
+  'a signed-in user cannot delete a row'
+);
+reset role;
+select set_config('compasso.publish_job', 'off', true);
+select throws_ok(
+  format($$delete from public.content_channels where id = '%s'$$, current_setting('t.kept')),
+  'publish_in_progress',
+  'a row being published cannot be removed'
+);
+select public.publish_row_failed(current_setting('t.work4')::uuid, 'instagram_rejected', 'x', false);
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b1');
+select public.reopen_content(current_setting('t.added')::uuid, 'Remover a publicacao');
+select lives_ok(
+  format(
+    $$select public.content_item_save('{"id":"%s","title":"Linha nova","caption":{"text":"Legenda de Linha nova"},"expected_version":%s,"channels":[]}'::jsonb)$$,
+    current_setting('t.added'),
+    (select version from public.content_items where id = current_setting('t.added')::uuid)
+  ),
+  'a content with a failed attempt can be saved without the row'
+);
+reset role;
+select is(
+  (select publication_status from public.content_channels where id = current_setting('t.kept')::uuid),
+  'cancelled',
+  'the row with attempts is cancelled instead of deleted'
+);
+select ok(
+  exists (select 1 from public.publish_attempts where channel_row_id = current_setting('t.kept')::uuid),
+  'its attempts are kept'
+);
+select is(
+  public.content_channels_signature(current_setting('t.added')::uuid),
+  '[]'::jsonb,
+  'and it stays out of the approval signature'
+);
+select is(
+  (select count(*)::int from public.content_channels where content_item_id = current_setting('t.added')::uuid),
+  1,
+  'a row without attempts is still deleted'
+);
+select ok(
+  not has_function_privilege('authenticated', 'public.publish_row_matches_approval(uuid)', 'execute'),
+  'a signed-in user cannot call the approval match'
+);
+
+create function pg_temp.seen(p_work jsonb, p_list text, p_row uuid) returns int language sql as $$
+  select count(*)::int from jsonb_array_elements(p_work -> p_list) e where e.value ->> 'row_id' = p_row::text
+$$;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b1');
+select set_config('t.tick', pg_temp.make_item('Item do minuto', (now() - interval '1 minute')::text, current_setting('t.channel'))::text, true);
+select public.channel_row_set_publish_mode(pg_temp.row_of(current_setting('t.tick')), 'automatic', pg_temp.ver_of(current_setting('t.tick')));
+reset role;
+select set_config('t.tickrow', pg_temp.row_of(current_setting('t.tick'))::text, true);
+select set_config('t.tick1', public.publish_work(50, 1000000)::text, true);
+select is(
+  pg_temp.seen(current_setting('t.tick1')::jsonb, 'claimed', current_setting('t.tickrow')::uuid),
+  1,
+  'one tick claims the due row'
+);
+select set_config('t.tickattempt', (
+  select a.id::text from public.publish_attempts a where a.channel_row_id = current_setting('t.tickrow')::uuid
+), true);
+select set_config('t.tick2', public.publish_work(50, 1000000)::text, true);
+select is(
+  pg_temp.seen(current_setting('t.tick2')::jsonb, 'claimed', current_setting('t.tickrow')::uuid)
+    + pg_temp.seen(current_setting('t.tick2')::jsonb, 'inflight', current_setting('t.tickrow')::uuid),
+  0,
+  'an overlapping tick neither claims nor resumes a leased attempt'
+);
+select public.publish_attempt_yield(current_setting('t.tickattempt')::uuid);
+select set_config('t.tick3', public.publish_work(50, 1000000)::text, true);
+select is(
+  pg_temp.seen(current_setting('t.tick3')::jsonb, 'inflight', current_setting('t.tickrow')::uuid),
+  1,
+  'a yielded attempt is resumed by the next tick'
+);
+select public.publish_row_release(current_setting('t.tickattempt')::uuid, 'publish_limit_reached');
+select is(
+  pg_temp.seen(public.publish_work(50, 1000000), 'claimed', current_setting('t.tickrow')::uuid),
+  0,
+  'a row refused for the daily limit is not claimed again at once'
+);
+alter table public.publish_attempts disable trigger publish_attempts_set_updated_at;
+update public.publish_attempts set updated_at = now() - interval '16 minutes'
+where id = current_setting('t.tickattempt')::uuid;
+alter table public.publish_attempts enable trigger publish_attempts_set_updated_at;
+select is(
+  pg_temp.seen(public.publish_work(50, 1000000), 'claimed', current_setting('t.tickrow')::uuid),
+  1,
+  'and is claimed again after fifteen minutes'
+);
+select is(
+  (select count(*)::int from public.publish_attempts where channel_row_id = current_setting('t.tickrow')::uuid),
+  2,
+  'with one attempt per claim'
+);
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b1');
+select throws_ok(
+  format($$select public.publish_attempt_yield('%s'::uuid)$$, current_setting('t.tickattempt')),
+  '42501',
+  'a signed-in user cannot yield an attempt'
+);
+reset role;
 
 select * from finish();
 rollback;

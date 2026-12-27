@@ -2,14 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { BarChart3, FilePlus2, Printer, RefreshCw } from "lucide-react";
 import { useMemo } from "react";
+import { AnalysisView } from "@/components/marketing/metrics/analysis-view";
 import { EmptyState } from "@/components/shared/admin/empty-state";
 import { MarksPanel } from "@/components/marketing/metrics/marks-panel";
 import { ReportsList } from "@/components/marketing/metrics/reports-list";
 import { SelectField } from "@/components/shared/admin/form-fields";
 import { SectionCard } from "@/components/shared/admin/section-card";
 import { ListSkeleton } from "@/components/shared/admin/skeletons";
-import { HighlightList } from "@/components/shared/metrics/highlight-list";
-import { MetricsBlocks } from "@/components/shared/metrics/metrics-blocks";
 import { Button } from "@/components/shared/ui/button";
 import { DatePickerField } from "@/components/shared/ui/date-picker-field";
 import { Tabs, TabsList, TabsTrigger } from "@/components/shared/ui/tabs";
@@ -23,8 +22,6 @@ import { Action } from "@/lib/shared/auth/actions";
 import { can } from "@/lib/shared/auth/permissions";
 import { useAuth } from "@/lib/shared/auth/use-auth";
 import { MetricCompare, MetricGranularity } from "@/lib/shared/enums";
-import { buildHighlights, summarySentence } from "@/lib/shared/metrics/highlights";
-import { bestFormatOf, bestPostOf, bestSlotOf } from "@/lib/shared/metrics/insights";
 import {
   PeriodPreset,
   periodLabel,
@@ -32,7 +29,7 @@ import {
   presetRange,
 } from "@/lib/shared/metrics/period";
 import { PostRanking, postRankingLabels } from "@/lib/shared/metrics/ranking";
-import { MetricBlockKind, defaultReportBlocks } from "@/lib/shared/metrics/report";
+import { defaultReportBlocks } from "@/lib/shared/metrics/report";
 import { QueryKey } from "@/lib/shared/query-keys";
 import { unwrapResult } from "@/lib/shared/result-client";
 import { daysBetweenDates, todayInZone } from "@/lib/shared/dates";
@@ -59,8 +56,6 @@ const granularityFor = (days: number): MetricGranularity => {
   if (days > VERY_LONG_PERIOD_DAYS) return MetricGranularity.Month;
   return days > LONG_PERIOD_DAYS ? MetricGranularity.Week : MetricGranularity.Day;
 };
-
-const allBlocks = Object.values(MetricBlockKind).map((kind) => ({ kind }));
 
 const compareOptions = [
   { value: MetricCompare.Previous, label: "Período anterior" },
@@ -132,21 +127,6 @@ export function MetricsPage({
   });
 
   const label = periodLabel(range);
-  const insight = useMemo(() => {
-    if (!analysis.data) return null;
-    const data = analysis.data;
-    return {
-      summary: summarySentence(data.overview, label),
-      highlights: buildHighlights({
-        overview: data.overview,
-        periodLabel: label,
-        bestPost: bestPostOf(data.topPosts, rankBy, data.overview.timezone),
-        bestFormat: bestFormatOf(data.formats),
-        bestSlot: bestSlotOf(data.weekdays, data.hours),
-      }),
-    };
-  }, [analysis.data, label, rankBy]);
-
   const createReport = async () => {
     if (channelId === undefined) return;
     const result = await run(() =>
@@ -171,11 +151,47 @@ export function MetricsPage({
   };
 
   if (connections.isPending || channels.isPending) return <ListSkeleton />;
+  if (connections.isError) {
+    return (
+      <EmptyState
+        icon={BarChart3}
+        title="Não foi possível carregar as métricas"
+        description={connections.error.message}
+        action={
+          <Button variant="outline" onClick={() => void connections.refetch()}>
+            Tentar novamente
+          </Button>
+        }
+      />
+    );
+  }
+  if (options.length === 0 && connections.data.length > 0) {
+    return (
+      <EmptyState
+        icon={BarChart3}
+        title="A coleta de métricas está desligada"
+        description="Ligue “Coletar métricas” no canal para ver os resultados."
+        action={
+          <Button
+            variant="outline"
+            onClick={() =>
+              void navigate({
+                to: "/admin/marketing/brands/$brandId/channels",
+                params: { brandId },
+              })
+            }
+          >
+            Ver o canal
+          </Button>
+        }
+      />
+    );
+  }
   if (options.length === 0) {
     return (
       <EmptyState
         icon={BarChart3}
-        title="Conecte o Instagram para ver as métricas"
+        title="Conecte o Instagram desta marca para ver os resultados"
         description="As métricas vêm da conta conectada ao canal. Depois de conectar, o Aura Creative guarda o histórico a partir daquele dia."
         action={
           <Button
@@ -195,6 +211,7 @@ export function MetricsPage({
   }
 
   const channelName = channels.data?.find((channel) => channel.id === channelId)?.profileName;
+  const connection = connections.data.find((item) => item.channelId === channelId);
 
   return (
     <div className="space-y-4">
@@ -306,38 +323,19 @@ export function MetricsPage({
               }
             />
           ) : null}
-          {analysis.data && insight ? (
+          {analysis.data ? (
             <>
-              <SectionCard>
-                <h2 className="text-lg font-semibold text-foreground">
-                  {channelName ? `${channelName} · ` : ""}
-                  {label}
-                </h2>
-                {analysis.data.overview.first_day ? (
-                  <p className="text-xs text-muted-foreground">
-                    Dados a partir de{" "}
-                    {analysis.data.overview.first_day.split("-").reverse().join("/")}. Fuso:{" "}
-                    {analysis.data.overview.timezone}. O dia de hoje pode estar incompleto.
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Ainda não há dados. A coleta começa logo após a conexão e roda a cada hora.
-                  </p>
-                )}
-                {insight.summary ? (
-                  <p className="mt-2 text-base font-medium text-foreground">{insight.summary}</p>
-                ) : null}
-                <div className="mt-2">
-                  <HighlightList items={insight.highlights} />
-                </div>
-              </SectionCard>
-              <MetricsBlocks
+              <AnalysisView
+                brandId={brandId}
                 analysis={analysis.data}
-                blocks={allBlocks}
+                heading={channelName ? `${channelName} · ${label}` : label}
+                periodLabel={label}
                 rankBy={rankBy}
-                linkContent
+                today={today}
+                lastCollectedAt={connection?.lastMetricsAt ?? null}
+                incomplete={Boolean(connection?.lastMetricsError)}
               />
-              {channelId ? (
+              {channelId && analysis.data.overview.first_day ? (
                 <div data-print="hide">
                   <MarksPanel
                     brandId={brandId}

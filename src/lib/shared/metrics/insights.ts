@@ -1,6 +1,12 @@
 import { formatDate } from "@/lib/shared/format";
+import {
+  RELEVANT_CHANGE,
+  comparableGroups,
+  isMeasured,
+  medianOf,
+} from "@/lib/shared/metrics/comparison";
 import type { BreakdownRow, TopPost } from "@/lib/shared/metrics/dto";
-import { MIN_POSTS_TO_COMPARE, type HighlightInput } from "@/lib/shared/metrics/highlights";
+import type { HighlightFormat, HighlightInput } from "@/lib/shared/metrics/highlights";
 
 export const postFormatLabels: Record<string, string> = {
   FEED: "Posts de feed",
@@ -33,43 +39,38 @@ export const weekdayPlural = [
 
 export const formatKeyLabel = (key: string): string => postFormatLabels[key] ?? key;
 
-const bestOf = (rows: BreakdownRow[]): BreakdownRow | null => {
-  const eligible = rows.filter((row) => row.posts >= MIN_POSTS_TO_COMPARE);
-  return eligible.reduce<BreakdownRow | null>(
-    (best, row) => (best === null || row.average > best.average ? row : best),
-    null,
-  );
+export const postFormatKey = (post: TopPost): string =>
+  post.product_type === "REELS" || post.product_type === "STORY"
+    ? post.product_type
+    : post.media_type;
+
+const leadersOf = (rows: BreakdownRow[]): [BreakdownRow, BreakdownRow] | null => {
+  const [best, second] = comparableGroups(rows);
+  if (best === undefined || second === undefined || medianOf(best) <= 0) return null;
+  if (medianOf(best) < medianOf(second) * (1 + RELEVANT_CHANGE)) return null;
+  return [best, second];
 };
 
-export const bestFormatOf = (rows: BreakdownRow[]): HighlightInput["bestFormat"] => {
-  const best = bestOf(rows);
-  if (best === null) return null;
-  const otherPosts = rows.reduce((sum, row) => sum + row.posts, 0) - best.posts;
-  const otherTotal = rows.reduce((sum, row) => sum + row.total, 0) - best.total;
+export const bestFormatOf = (rows: BreakdownRow[]): HighlightFormat | null => {
+  const leaders = leadersOf(rows);
+  if (leaders === null) return null;
+  const [best, second] = leaders;
   return {
     label: formatKeyLabel(best.key),
-    average: best.average,
-    others: otherPosts > 0 ? otherTotal / otherPosts : 0,
-    posts: best.posts,
+    median: medianOf(best),
+    otherLabel: formatKeyLabel(second.key),
+    otherMedian: medianOf(second),
   };
 };
 
-export const bestSlotOf = (
-  weekdays: BreakdownRow[],
-  hours: BreakdownRow[],
-): HighlightInput["bestSlot"] => {
-  const day = bestOf(weekdays);
-  const hour = bestOf(hours);
-  const dayName = day ? weekdayPlural[Number(day.key)] : undefined;
-  const hourName = hour ? `${hour.key}h` : undefined;
-  const posts = Math.min(
-    day?.posts ?? Number.MAX_SAFE_INTEGER,
-    hour?.posts ?? Number.MAX_SAFE_INTEGER,
-  );
-  if (dayName && hourName) return { label: `${dayName} às ${hourName}`, posts };
-  if (dayName) return { label: dayName, posts: day?.posts ?? 0 };
-  if (hourName) return { label: `Posts às ${hourName}`, posts: hour?.posts ?? 0 };
-  return null;
+export const bestWeekdayOf = (rows: BreakdownRow[]): string | null => {
+  const best = leadersOf(rows)?.[0];
+  return best ? (weekdayPlural[Number(best.key)]?.toLowerCase() ?? null) : null;
+};
+
+export const bestHourOf = (rows: BreakdownRow[]): string | null => {
+  const best = leadersOf(rows)?.[0];
+  return best ? `${best.key}h` : null;
 };
 
 export const bestPostOf = (
@@ -77,7 +78,7 @@ export const bestPostOf = (
   by: string,
   timeZone: string,
 ): HighlightInput["bestPost"] => {
-  const best = posts[0];
+  const best = posts.find((post) => !(post.measuring ?? !isMeasured(post.posted_at)));
   const value = best?.metrics[by];
   if (best === undefined || value === undefined || value <= 0) return null;
   return {

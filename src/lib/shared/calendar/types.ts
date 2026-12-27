@@ -10,6 +10,9 @@ import type {
   Platform,
   PublicationStatus,
 } from "@/lib/shared/enums";
+import type { PublicationInput } from "@/lib/shared/social/publication-state";
+
+export type CalendarPublication = PublicationInput & { publishedUrl: string | null };
 
 export type CalendarEntry = {
   kind: CalendarEntryKind;
@@ -47,6 +50,7 @@ export type CalendarEntry = {
   itemVersion: number | null;
   assigneeName: string | null;
   channelArchived: boolean;
+  publication: CalendarPublication | null;
 };
 
 export type PortalCalendarEntry = {
@@ -56,6 +60,8 @@ export type PortalCalendarEntry = {
   platform: Platform;
   profileName: string;
   plannedAt: string;
+  publishedAt: string | null;
+  publishedUrl: string | null;
   plannedTimezone: string;
   brandTimezone: string;
   stage: ApprovalStage;

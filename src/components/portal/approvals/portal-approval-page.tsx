@@ -277,6 +277,8 @@ export function PortalApprovalPage({ brandId, requestId }: { brandId: string; re
           format: channel.format as ContentFormat,
           caption: channel.caption,
           plannedAt: channel.plannedAt,
+          publishedAt: channel.publishedAt,
+          publishedUrl: channel.publishedUrl,
           plannedTimezone: channel.plannedTimezone ?? request.brandTimezone,
         }))}
         caption={approval.caption}

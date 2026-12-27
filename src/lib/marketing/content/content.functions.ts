@@ -1,3 +1,4 @@
+import { sameLocalDay } from "@/lib/shared/calendar/reschedule";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { Action } from "@/lib/shared/auth/actions";
@@ -48,7 +49,6 @@ import type {
   RequestRow,
   RevisionRow,
 } from "@/lib/marketing/content/types";
-import { toMs } from "@/lib/shared/dates";
 
 export type ContentItemRow = {
   id: string;
@@ -74,6 +74,7 @@ export type BoardCard = {
   brandName: string;
   editorialStatus: EditorialStatus;
   thumbnailVersionId: string | null;
+  publishDate: string | null;
   channels: ChannelSummary[];
   version: number;
 };
@@ -312,9 +313,7 @@ const sameMedia = (left: ContentMedia[], right: ContentMedia[]): boolean =>
       (item.altText ?? "") === (right[index]?.altText ?? ""),
   );
 
-const instantOf = (value: string | null): number | null => (value === null ? null : toMs(value));
-
-const sameChannels = (revision: RevisionRow, rows: ChannelRowDetail[]): boolean =>
+const sameChannels = (revision: RevisionRow, rows: ChannelRowDetail[], zone: string): boolean =>
   revision.snapshot.channels.length === rows.length &&
   revision.snapshot.channels.every((channel, index) => {
     const row = rows[index];
@@ -323,7 +322,7 @@ const sameChannels = (revision: RevisionRow, rows: ChannelRowDetail[]): boolean 
       channel.rowId === row.id &&
       channel.format === row.format &&
       (channel.caption ?? "") === row.caption &&
-      instantOf(channel.plannedAt) === instantOf(row.plannedAt)
+      sameLocalDay(channel, row, zone)
     );
   });
 
@@ -418,7 +417,7 @@ export const getContentItem = createServerFn({ method: "GET" })
     const hasUnsentChanges =
       current !== undefined &&
       (current.snapshot.caption !== text ||
-        !sameChannels(current, channels) ||
+        !sameChannels(current, channels, row.brands?.timezone ?? "America/Sao_Paulo") ||
         (current.stage === ApprovalStage.Plan
           ? JSON.stringify(current.snapshot.planSummary) !==
               JSON.stringify(richDocFromStored(row.plan_summary)) ||
@@ -604,7 +603,7 @@ export const listBoard = createServerFn({ method: "GET" })
       let query = caller.supabase
         .from("content_items")
         .select(
-          `id, title, assignee_id, working_media, version, brands(name), content_channels(${CHANNEL_SELECT})`,
+          `id, title, assignee_id, publish_date, working_media, version, brands(name), content_channels(${CHANNEL_SELECT})`,
           { count: "exact" },
         )
         .eq("editorial_status", status)
@@ -628,6 +627,7 @@ export const listBoard = createServerFn({ method: "GET" })
           brandName: row.brands?.name ?? "",
           editorialStatus: status,
           thumbnailVersionId: firstMediaVersion(row.working_media),
+          publishDate: row.publish_date,
           channels: activeRows(row.content_channels).map(toSummary),
           version: row.version,
         })),

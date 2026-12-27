@@ -1,54 +1,49 @@
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
-import { formatNumber, formatPercent } from "@/lib/shared/format";
-import { type Delta, Trend } from "@/lib/shared/metrics/compute";
+import { type Delta, Trend } from "@/lib/shared/metrics/comparison";
+import { deltaLabel } from "@/lib/shared/metrics/delta-text";
 
-const trendWords = {
-  [Trend.Up]: "subiu",
-  [Trend.Down]: "caiu",
-  [Trend.Flat]: "estável",
-  [Trend.None]: "",
-} as const;
-
-function TrendMark({ delta, unit }: { delta: Delta; unit: string }) {
-  if (delta.trend === Trend.None) {
-    return <span className="text-xs text-muted-foreground">Sem período para comparar</span>;
+function TrendMark({ delta, subject }: { delta: Delta; subject: string }) {
+  if (delta.trend === Trend.Blocked || delta.trend === Trend.None) {
+    return <p className="text-xs text-muted-foreground">{deltaLabel(delta)}</p>;
   }
   const Icon =
     delta.trend === Trend.Up ? TrendingUp : delta.trend === Trend.Down ? TrendingDown : Minus;
-  const change =
-    delta.trend === Trend.Flat
-      ? ""
-      : ` ${delta.absolute > 0 ? "+" : "−"}${formatNumber(Math.abs(delta.absolute))}${unit}${
-          delta.percent === null ? "" : ` (${formatPercent(Math.abs(delta.percent))})`
-        }`;
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-foreground">
-      <Icon className="size-3.5" aria-hidden="true" />
-      {trendWords[delta.trend]}
-      {change}
-    </span>
+    <p className="flex items-start gap-1 text-sm font-medium text-foreground">
+      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span>
+        {subject}
+        {deltaLabel(delta)}
+      </span>
+    </p>
   );
 }
 
 export function StatTile({
   label,
   value,
+  explanation,
   caption,
+  coverage,
   delta,
-  unit = "",
+  subject = "",
 }: {
   label: string;
   value: string | null;
+  explanation: string;
   caption?: string | undefined;
-  delta: Delta;
-  unit?: string;
+  coverage?: string | undefined;
+  delta?: Delta | undefined;
+  subject?: string;
 }) {
   return (
-    <div className="space-y-1 rounded-xl border border-border bg-card p-4">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="text-2xl font-semibold text-foreground">{value ?? "Sem dados"}</p>
-      {caption ? <p className="text-xs text-muted-foreground">{caption}</p> : null}
-      {value === null ? null : <TrendMark delta={delta} unit={unit} />}
+    <div className="min-w-0 space-y-1 rounded-xl border border-border bg-card p-4">
+      <p className="text-sm font-semibold text-foreground">{label}</p>
+      <p className="text-2xl font-semibold break-words text-foreground">{value ?? "Sem dados"}</p>
+      <p className="text-xs text-muted-foreground">{explanation}</p>
+      {caption ? <p className="text-xs text-foreground">{caption}</p> : null}
+      {value === null || delta === undefined ? null : <TrendMark delta={delta} subject={subject} />}
+      {coverage ? <p className="text-xs text-muted-foreground">{coverage}</p> : null}
     </div>
   );
 }

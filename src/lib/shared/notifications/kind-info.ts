@@ -87,7 +87,7 @@ export const kindInfo: Record<string, KindInfo> = {
   "content.publish_due": {
     icon: CalendarCheck,
     group: "Produção e publicação",
-    description: "A data planejada passou e a publicação ainda não foi registrada.",
+    description: "O horário de publicar passou e a publicação ainda não foi registrada.",
     timing: KindTiming.After,
   },
   "comment.created": {

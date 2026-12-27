@@ -6,14 +6,7 @@ import {
   fetchAudience,
   fetchPostMetrics,
 } from "@/lib/shared/social/instagram-insights.server";
-import {
-  JPEG_MIME,
-  MAX_IMAGE_BYTES,
-  VIDEO_MIME,
-  checkRequest,
-  getPublishingQuota,
-  startPublication,
-} from "@/lib/shared/social/instagram-publish.server";
+import { getPublishingQuota, startPublication } from "@/lib/shared/social/instagram-publish.server";
 import {
   exchangeCode,
   getGrantedScopes,
@@ -43,8 +36,8 @@ const respondWith = (...replies: { status?: number; body: unknown }[]): Call[] =
   return calls;
 };
 
-const image = { mimeType: JPEG_MIME, sizeBytes: 1000, url: "https://signed.example/a.jpg" };
-const video = { mimeType: VIDEO_MIME, sizeBytes: 5000, url: "https://signed.example/v.mp4" };
+const image = { mimeType: "image/jpeg", url: "https://signed.example/a.jpg" };
+const video = { mimeType: "video/quicktime", url: "https://signed.example/v.mov" };
 const config = {
   appId: "app",
   appSecret: "secret",
@@ -103,73 +96,6 @@ describe("classifyFailure", () => {
   });
 });
 
-describe("checkRequest", () => {
-  it("accepts one JPEG as an image", () => {
-    expect(checkRequest({ format: ContentFormat.Image, caption: "oi", media: [image] }).ok).toBe(
-      true,
-    );
-  });
-
-  it("accepts one MP4 video in a post", () => {
-    expect(checkRequest({ format: ContentFormat.Image, caption: "oi", media: [video] }).ok).toBe(
-      true,
-    );
-  });
-
-  it("refuses two videos in a post", () => {
-    expect(
-      checkRequest({ format: ContentFormat.Image, caption: "", media: [video, video] }).ok,
-    ).toBe(false);
-  });
-
-  it("refuses an image that is not a JPEG", () => {
-    const webp = { ...image, mimeType: "image/webp" };
-    expect(checkRequest({ format: ContentFormat.Image, caption: "", media: [webp] })).toEqual({
-      ok: false,
-      code: PublishErrorCode.MediaNotReady,
-    });
-  });
-
-  it("refuses an image above the size limit", () => {
-    const big = { ...image, sizeBytes: MAX_IMAGE_BYTES + 1 };
-    expect(checkRequest({ format: ContentFormat.Image, caption: "", media: [big] }).ok).toBe(false);
-  });
-
-  it("needs at least two images in a carousel", () => {
-    expect(checkRequest({ format: ContentFormat.Carousel, caption: "", media: [image] }).ok).toBe(
-      false,
-    );
-    expect(
-      checkRequest({ format: ContentFormat.Carousel, caption: "", media: [image, image] }).ok,
-    ).toBe(true);
-  });
-
-  it("needs one MP4 for a reel", () => {
-    expect(checkRequest({ format: ContentFormat.Reel, caption: "", media: [video] }).ok).toBe(true);
-    expect(checkRequest({ format: ContentFormat.Reel, caption: "", media: [image] }).ok).toBe(
-      false,
-    );
-  });
-
-  it("refuses formats it cannot publish", () => {
-    expect(checkRequest({ format: ContentFormat.Text, caption: "", media: [image] })).toEqual({
-      ok: false,
-      code: PublishErrorCode.FormatNotSupported,
-    });
-  });
-
-  it("refuses a caption beyond the platform limits", () => {
-    const long = "a".repeat(2201);
-    expect(checkRequest({ format: ContentFormat.Image, caption: long, media: [image] }).ok).toBe(
-      false,
-    );
-    const tags = Array.from({ length: 31 }, (_, index) => `#tag${index}`).join(" ");
-    expect(checkRequest({ format: ContentFormat.Image, caption: tags, media: [image] }).ok).toBe(
-      false,
-    );
-  });
-});
-
 describe("startPublication", () => {
   it("creates an image container with the caption", async () => {
     const calls = respondWith({ body: { id: "c1" } });
@@ -185,6 +111,23 @@ describe("startPublication", () => {
     expect(calls[0]?.body).toContain("caption=Legenda");
     expect(calls[0]?.authorization).toBe("Bearer tok");
     expect(calls[0]?.body).not.toContain("access_token");
+  });
+
+  it("marks a video item of a carousel as a video", async () => {
+    const calls = respondWith(
+      { body: { id: "k1" } },
+      { body: { id: "k2" } },
+      { body: { id: "parent" } },
+    );
+    await startPublication("tok", "ig1", {
+      format: ContentFormat.Carousel,
+      caption: "x",
+      media: [image, video],
+    });
+    expect(calls[0]?.body).not.toContain("media_type");
+    expect(calls[1]?.body).toContain("media_type=VIDEO");
+    expect(calls[1]?.body).toContain("video_url=");
+    expect(calls[1]?.body).toContain("is_carousel_item=true");
   });
 
   it("creates children first and then the carousel container", async () => {
@@ -365,30 +308,39 @@ describe("insights", () => {
         ],
       },
     });
-    expect(await fetchAccountDay("tok", "ig1", "2026-10-01")).toEqual({
+    expect(await fetchAccountDay("tok", "ig1", "2026-10-01", "America/Sao_Paulo")).toEqual({
       ok: true,
-      data: [
-        { day: "2026-10-01", metric: "reach", value: 120 },
-        { day: "2026-10-01", metric: "interactions", value: 30 },
-      ],
+      data: {
+        values: [
+          { day: "2026-10-01", metric: "reach", value: 120 },
+          { day: "2026-10-01", metric: "interactions", value: 30 },
+        ],
+        refused: [],
+      },
     });
   });
 
-  it("reads post metrics and falls back to a smaller set", async () => {
+  it("reads post metrics one by one when one of them is refused", async () => {
+    const refused = { status: 400, body: { error: { code: 100 } } };
+    const one = (name: string, value: number) => ({
+      body: { data: [{ name, values: [{ value }] }] },
+    });
     respondWith(
-      { status: 400, body: { error: { code: 100 } } },
-      {
-        body: {
-          data: [
-            { name: "reach", values: [{ value: 500 }] },
-            { name: "saved", values: [{ value: 7 }] },
-          ],
-        },
-      },
+      refused,
+      one("reach", 500),
+      refused,
+      one("likes", 4),
+      one("comments", 2),
+      one("saved", 7),
+      one("shares", 1),
+      one("total_interactions", 14),
     );
     expect(await fetchPostMetrics("tok", "m1")).toEqual({
       ok: true,
-      data: { reach: 500, saves: 7 },
+      data: {
+        values: { reach: 500, likes: 4, comments: 2, saves: 7, shares: 1, interactions: 14 },
+        refused: ["views"],
+      },
     });
   });
 
@@ -411,5 +363,30 @@ describe("insights", () => {
     );
     const result = await fetchAudience("tok", "ig1");
     expect(result.ok && result.data.map((row) => row.dimension)).toEqual(["country", "age_gender"]);
+  });
+});
+
+describe("startPublication by format", () => {
+  const send = async (format: string, media: typeof image) => {
+    const calls = respondWith({ body: { id: "c1" } });
+    await startPublication("tok", "ig1", { format, caption: "Legenda", media: [media] });
+    return new URLSearchParams(calls[0]?.body ?? "");
+  };
+
+  it.each([
+    [image, "image_url"],
+    [video, "video_url"],
+  ])("sends a story without a caption", async (media, field) => {
+    const params = await send(ContentFormat.Story, media);
+    expect(params.get("media_type")).toBe("STORIES");
+    expect(params.get(field)).toBe(media.url);
+    expect(params.has("caption")).toBe(false);
+  });
+
+  it("publishes a video post as a Reel", async () => {
+    const params = await send(ContentFormat.Image, video);
+    expect(params.get("media_type")).toBe("REELS");
+    expect(params.get("video_url")).toBe(video.url);
+    expect(params.get("caption")).toBe("Legenda");
   });
 });

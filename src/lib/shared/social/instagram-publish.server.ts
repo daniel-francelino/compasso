@@ -2,14 +2,7 @@ import { z } from "zod";
 import { ContentFormat } from "@/lib/shared/enums";
 import { GRAPH_BASE, type MetaResult, graphGet, graphPost } from "@/lib/shared/social/graph.server";
 import { PublishErrorCode } from "@/lib/shared/social/publish-codes";
-
-export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-export const MIN_CAROUSEL_ITEMS = 2;
-export const MAX_CAROUSEL_ITEMS = 20;
-export const MAX_CAPTION_LENGTH = 2200;
-export const MAX_HASHTAGS = 30;
-export const JPEG_MIME = "image/jpeg";
-export const VIDEO_MIME = "video/mp4";
+import { isVideo } from "@/lib/shared/social/publishability";
 
 export const ContainerStatus = {
   Expired: "EXPIRED",
@@ -20,19 +13,13 @@ export const ContainerStatus = {
 } as const;
 export type ContainerStatus = (typeof ContainerStatus)[keyof typeof ContainerStatus];
 
-export type PublishMedia = {
-  mimeType: string;
-  sizeBytes: number | null;
-  url: string;
-};
+export type PublishMedia = { mimeType: string; url: string };
 
 export type PublishRequest = {
   format: string;
   caption: string;
   media: PublishMedia[];
 };
-
-export type RequestCheck = { ok: true } | { ok: false; code: PublishErrorCode };
 
 const idSchema = z.object({ id: z.string().min(1) });
 const statusSchema = z.object({ status_code: z.string().min(1) });
@@ -48,44 +35,6 @@ const quotaSchema = z.object({
     .min(1),
 });
 
-const isImage = (media: PublishMedia): boolean => media.mimeType === JPEG_MIME;
-const isVideo = (media: PublishMedia): boolean => media.mimeType === VIDEO_MIME;
-const tooBig = (media: PublishMedia): boolean =>
-  isImage(media) && media.sizeBytes !== null && media.sizeBytes > MAX_IMAGE_BYTES;
-
-const refuse = (code: PublishErrorCode): RequestCheck => ({ ok: false, code });
-
-export const hashtagCount = (caption: string): number =>
-  (caption.match(/#[\p{L}\p{N}_]+/gu) ?? []).length;
-
-export const checkRequest = (request: PublishRequest): RequestCheck => {
-  const { format, media, caption } = request;
-  if (caption.length > MAX_CAPTION_LENGTH || hashtagCount(caption) > MAX_HASHTAGS) {
-    return refuse(PublishErrorCode.Rejected);
-  }
-  if (media.length === 0 || media.some(tooBig)) return refuse(PublishErrorCode.MediaNotReady);
-  if (format === ContentFormat.Image) {
-    return media.length === 1 && media.every((item) => isImage(item) || isVideo(item))
-      ? { ok: true }
-      : refuse(PublishErrorCode.MediaNotReady);
-  }
-  if (format === ContentFormat.Carousel) {
-    const sized = media.length >= MIN_CAROUSEL_ITEMS && media.length <= MAX_CAROUSEL_ITEMS;
-    return sized && media.every(isImage) ? { ok: true } : refuse(PublishErrorCode.MediaNotReady);
-  }
-  if (format === ContentFormat.Reel) {
-    return media.length === 1 && media.every(isVideo)
-      ? { ok: true }
-      : refuse(PublishErrorCode.MediaNotReady);
-  }
-  if (format === ContentFormat.Story) {
-    return media.length === 1 && media.every((item) => isImage(item) || isVideo(item))
-      ? { ok: true }
-      : refuse(PublishErrorCode.MediaNotReady);
-  }
-  return refuse(PublishErrorCode.FormatNotSupported);
-};
-
 const createContainer = (
   token: string,
   accountId: string,
@@ -96,25 +45,44 @@ const createContainer = (
 const mediaParams = (media: PublishMedia): Record<string, string> =>
   isVideo(media) ? { video_url: media.url } : { image_url: media.url };
 
+export const createCarouselItems = async (
+  token: string,
+  accountId: string,
+  media: PublishMedia[],
+): Promise<MetaResult<{ ids: string[] }>> => {
+  const ids: string[] = [];
+  for (const item of media) {
+    const child = await createContainer(token, accountId, {
+      ...mediaParams(item),
+      ...(isVideo(item) ? { media_type: "VIDEO" } : {}),
+      is_carousel_item: "true",
+    });
+    if (!child.ok) return child;
+    ids.push(child.data.id);
+  }
+  return { ok: true, data: { ids } };
+};
+
+export const createCarouselContainer = (
+  token: string,
+  accountId: string,
+  children: string[],
+  caption: string,
+): Promise<MetaResult<{ id: string }>> =>
+  createContainer(token, accountId, {
+    media_type: "CAROUSEL",
+    children: children.join(","),
+    caption,
+  });
+
 const createCarousel = async (
   token: string,
   accountId: string,
   request: PublishRequest,
 ): Promise<MetaResult<{ id: string }>> => {
-  const children: string[] = [];
-  for (const item of request.media) {
-    const child = await createContainer(token, accountId, {
-      ...mediaParams(item),
-      is_carousel_item: "true",
-    });
-    if (!child.ok) return child;
-    children.push(child.data.id);
-  }
-  return createContainer(token, accountId, {
-    media_type: "CAROUSEL",
-    children: children.join(","),
-    caption: request.caption,
-  });
+  const items = await createCarouselItems(token, accountId, request.media);
+  if (!items.ok) return items;
+  return createCarouselContainer(token, accountId, items.data.ids, request.caption);
 };
 
 export const startPublication = async (

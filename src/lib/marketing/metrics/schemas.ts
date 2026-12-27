@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { MetricCompare, MetricGranularity, MetricMarkKind } from "@/lib/shared/enums";
-import { reportBlockSchema } from "@/lib/shared/metrics/report";
+import {
+  MAX_NEXT_STEPS,
+  MetricsViewer,
+  reportBlockSchema,
+  reportSentencesSchema,
+} from "@/lib/shared/metrics/report";
 import { PostRanking } from "@/lib/shared/metrics/ranking";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe uma data válida.");
@@ -13,6 +18,7 @@ export const analysisSchemaInput = z.object({
   compare: z.nativeEnum(MetricCompare),
   granularity: z.nativeEnum(MetricGranularity),
   rankBy: z.nativeEnum(PostRanking),
+  viewer: z.nativeEnum(MetricsViewer).optional(),
 });
 
 export const metricsSearchSchema = z.object({
@@ -56,7 +62,10 @@ export const saveReportSchema = z
     compareMode: z.nativeEnum(MetricCompare),
     title: z.string().trim().min(2, "Dê um título.").max(140, "O título é longo demais."),
     message: z.string().trim().max(2000, "A mensagem é longa demais.").optional(),
-    nextSteps: z.array(z.string().trim().min(1).max(200)).max(5, "No máximo 5 itens."),
+    nextSteps: z
+      .array(z.string().trim().min(1).max(200, "Um dos próximos passos é longo demais."))
+      .max(MAX_NEXT_STEPS, "No máximo 3 itens."),
+    sentences: reportSentencesSchema.nullable().optional(),
     blocks: z.array(reportBlockSchema).min(1, "Escolha ao menos um bloco.").max(20),
     expectedVersion: z.number().int().min(1).optional(),
   })
@@ -84,6 +93,7 @@ export const reportRowSchema = z.object({
   title: z.string(),
   message: z.string().nullable(),
   next_steps: z.array(z.string()),
+  sentences: reportSentencesSchema.nullable().default(null),
   blocks: z.array(reportBlockSchema),
   status: z.string(),
   version: z.number().int(),

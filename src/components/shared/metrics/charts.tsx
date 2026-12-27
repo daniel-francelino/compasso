@@ -14,7 +14,7 @@ import {
 } from "recharts";
 import { seriesColors } from "@/components/shared/metrics/chart-colors";
 import { formatCompact, formatDateOnly, formatNumber } from "@/lib/shared/format";
-import type { MetricPoint } from "@/lib/shared/metrics/compute";
+import type { GapPoint } from "@/lib/shared/metrics/compute";
 
 const CHART_HEIGHT = 240;
 const BAR_ROW_HEIGHT = 40;
@@ -28,7 +28,7 @@ export type ChartMark = { start: string; label: string };
 
 type GrowthPoint = { start: string; current: number | null; previous: number | null };
 
-const merge = (current: MetricPoint[], previous: MetricPoint[] | null): GrowthPoint[] =>
+const merge = (current: GapPoint[], previous: GapPoint[] | null): GrowthPoint[] =>
   current.map((point, index) => ({
     start: point.start,
     current: point.value,
@@ -65,22 +65,25 @@ export function GrowthChart({
   label,
   description,
   color = seriesColors[0],
+  previousLabel,
 }: {
-  current: MetricPoint[];
-  previous: MetricPoint[] | null;
+  current: GapPoint[];
+  previous: GapPoint[] | null;
   marks: ChartMark[];
   label: string;
   description: string;
   color?: string;
+  previousLabel: string;
 }) {
   const data = merge(current, previous);
+  const hasGaps = current.some((point) => point.value === null);
   return (
     <figure className="space-y-2" role="img" aria-label={description}>
       <Legend
         items={[
           { label, color },
           ...(previous
-            ? [{ label: "Período anterior", color: "var(--chart-compare)", dashed: true }]
+            ? [{ label: previousLabel, color: "var(--chart-compare)", dashed: true }]
             : []),
         ]}
       />
@@ -99,7 +102,7 @@ export function GrowthChart({
               labelFormatter={(value) => formatDateOnly(String(value))}
               formatter={(value, name) => [
                 formatNumber(Number(value)),
-                name === "previous" ? "Período anterior" : label,
+                name === "previous" ? previousLabel : label,
               ]}
             />
             {marks.map((mark) => (
@@ -124,8 +127,7 @@ export function GrowthChart({
               fill="var(--chart-fill)"
               fillOpacity={0.7}
               isAnimationActive={false}
-              dot={data.length <= 14}
-              connectNulls
+              dot={data.length <= 14 || hasGaps}
             />
             {previous ? (
               <Line
@@ -136,7 +138,6 @@ export function GrowthChart({
                 strokeDasharray="5 4"
                 dot={false}
                 isAnimationActive={false}
-                connectNulls
               />
             ) : null}
           </AreaChart>

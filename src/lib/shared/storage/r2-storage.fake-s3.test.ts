@@ -8,6 +8,13 @@ const objects = new Map<string, Buffer>();
 let server: Server;
 let endpoint = "";
 
+const copyObject = (source: string, key: string): number => {
+  const found = objects.get(decodeURIComponent(source.split("/").slice(2).join("/")));
+  if (!found) return 404;
+  objects.set(key, found);
+  return 200;
+};
+
 beforeAll(async () => {
   server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://localhost");
@@ -16,6 +23,11 @@ beforeAll(async () => {
     const chunks: Buffer[] = [];
     request.on("data", (chunk: Buffer) => chunks.push(chunk));
     request.on("end", () => {
+      const source = request.headers["x-amz-copy-source"];
+      if (request.method === "PUT" && typeof source === "string") {
+        response.writeHead(copyObject(source, key)).end("<CopyObjectResult/>");
+        return;
+      }
       if (request.method === "PUT") {
         objects.set(key, Buffer.concat(chunks));
         response.writeHead(200).end();
@@ -92,6 +104,15 @@ describe("r2 storage against a fake S3 server", () => {
     expect(await storage().stat("missing")).toBeNull();
     expect(await storage().readRange("missing", 0, 3)).toBeNull();
     expect(await storage().sha256("missing")).toBeNull();
+  });
+
+  it("copies an object inside the private bucket", async () => {
+    objects.set("source", Buffer.from("copy me"));
+
+    expect(await storage().copy("source", "target")).toEqual({ ok: true });
+
+    expect(objects.get("target")?.toString()).toBe("copy me");
+    expect(await storage().copy("missing", "other")).toMatchObject({ ok: false });
   });
 
   it("lists and removes objects, treating a missing one as removed", async () => {

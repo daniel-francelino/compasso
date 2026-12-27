@@ -21,6 +21,7 @@ export interface ServerStorage {
     prefix: string,
   ): Promise<{ objects: { key: string; size: number }[]; truncated: boolean } | null>;
   remove(paths: (string | null | undefined)[]): Promise<StorageResult>;
+  copy(fromKey: string, toKey: string): Promise<StorageResult>;
   copyToPublic(fromKey: string, toKey: string): Promise<StorageResult>;
   removePublic(keys: string[]): Promise<StorageResult>;
 }
@@ -34,4 +35,5 @@ export interface BrowserStorage {
     contentType: string,
     onProgress?: (fraction: number) => void,
   ): Promise<BrowserUploadResult>;
+  download(url: string): Promise<Blob | null>;
 }

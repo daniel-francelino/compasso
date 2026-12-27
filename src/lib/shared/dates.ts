@@ -190,9 +190,7 @@ export const monthStart = (year: number, monthIndex: number): Date =>
 export const hasPassed = (value: Instant, reference: number = nowMs()): boolean =>
   toMs(value) <= reference;
 
-export const utcDayStartSeconds = (day: string): number => {
-  const parsed = parseDateOnly(day);
-  return parsed === null ? 0 : Math.floor(parsed.getTime() / 1000);
-};
+export const dayStartSeconds = (day: string, timeZone: string): number =>
+  Math.floor(startOfDayInstant(day, timeZone).getTime() / 1000);
 
 export const plusLocalDays = (date: Date, days: number): Date => addDays(date, days);

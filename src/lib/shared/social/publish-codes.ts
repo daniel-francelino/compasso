@@ -11,5 +11,8 @@ export const PublishErrorCode = {
   Uncertain: "publish_uncertain",
   Stuck: "publish_stuck",
   TooLate: "publish_too_late",
+  VersionMismatch: "publish_version_mismatch",
+  CaptionTooLong: "publish_caption_too_long",
+  TooManyHashtags: "publish_too_many_hashtags",
 } as const;
 export type PublishErrorCode = ValueOf<typeof PublishErrorCode>;

@@ -1,4 +1,4 @@
-import { CalendarDays, Plus, Shapes } from "lucide-react";
+import { Plus, Shapes } from "lucide-react";
 import { useRef, useState } from "react";
 import { PlanEditor } from "@/components/marketing/content/plan-editor";
 import { ContentTypeChip } from "@/components/shared/content/content-type-chip";
@@ -7,7 +7,6 @@ import { IconButton } from "@/components/shared/admin/icon-button";
 import { InfoTip } from "@/components/shared/admin/info-tip";
 import { MultiSelectField } from "@/components/shared/admin/multi-select-field";
 import { PropertyRow, propertyControlClass } from "@/components/shared/admin/property-row";
-import { DatePickerField } from "@/components/shared/ui/date-picker-field";
 import type { ContentDraft } from "@/hooks/marketing/use-content-draft";
 import { Action } from "@/lib/shared/auth/actions";
 import { can } from "@/lib/shared/auth/permissions";
@@ -79,44 +78,6 @@ export function PlanTypesRow({
           opener.current?.focus();
         }}
         onCreated={(typeId) => draft.set("typeIds", [...values.typeIds, typeId])}
-      />
-    </PropertyRow>
-  );
-}
-
-export function PlanDateRow({
-  draft,
-  disabled,
-  onPublishDateChange,
-  error,
-}: {
-  draft: ContentDraft;
-  disabled: boolean;
-  onPublishDateChange: (day: string | null) => void;
-  error: string | undefined;
-}) {
-  return (
-    <PropertyRow
-      stacked
-      icon={CalendarDays}
-      label="Data de publicação"
-      tip={{
-        label: "Sobre a data de publicação",
-        content:
-          "Todos os canais e formatos começam nesta data e cada um pode ser mudado depois. O horário de cada publicação continua separado.",
-      }}
-    >
-      <DatePickerField
-        id="content-publish-date"
-        label="Data de publicação"
-        hideLabel
-        hideIcon
-        triggerClassName={propertyControlClass}
-        value={draft.values.publishDate ?? ""}
-        onChange={(value) => onPublishDateChange(value === "" ? null : value)}
-        disabled={disabled}
-        clearable
-        error={error}
       />
     </PropertyRow>
   );

@@ -9,11 +9,12 @@ import {
   topPostSchema,
 } from "@/lib/shared/metrics/dto";
 import type { PostRanking } from "@/lib/shared/metrics/ranking";
-import type { Analysis } from "@/lib/shared/metrics/report";
+import { type Analysis, MetricsViewer } from "@/lib/shared/metrics/report";
 import { type Result, fail } from "@/lib/shared/server-utils";
 import type { ServerSupabase } from "@/lib/shared/supabase/server-client.server";
 
 export const TOP_POSTS = 5;
+const CLIENT_TOP_POSTS = 3;
 
 export type AnalysisParams = {
   brandId: string;
@@ -23,6 +24,7 @@ export type AnalysisParams = {
   compare: MetricCompare;
   granularity: MetricGranularity;
   rankBy: PostRanking;
+  viewer?: MetricsViewer | undefined;
 };
 
 const rowsOf = <T extends z.ZodTypeAny>(schema: T, value: unknown): z.infer<T>[] | null => {
@@ -47,7 +49,8 @@ export const loadAnalysis = async (
       ...scope,
       ...range,
       p_by: params.rankBy,
-      p_limit: TOP_POSTS,
+      p_limit: params.viewer === MetricsViewer.Client ? CLIENT_TOP_POSTS : TOP_POSTS,
+      p_app_only: params.viewer === MetricsViewer.Client,
     }),
     supabase.rpc("metrics_breakdown", {
       ...scope,

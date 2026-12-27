@@ -43,6 +43,7 @@ import { rangeTitle } from "@/lib/shared/calendar/range";
 import { moveToDay } from "@/lib/shared/calendar/reschedule";
 import type { CalendarEntry } from "@/lib/shared/calendar/types";
 import {
+  AutoPublishState,
   CalendarEntryKind,
   CalendarNoteKind,
   CalendarNoteRepeat,
@@ -60,6 +61,7 @@ import { unwrapResult } from "@/lib/shared/result-client";
 import { instantToLocalInput, nowDate, todayInZone, toIso } from "@/lib/shared/dates";
 
 const ALL = "all";
+const PUBLISHING_REFRESH_MS = 5000;
 
 const editorialOptions = [
   { value: ALL, label: "Todos os estados" },
@@ -98,6 +100,7 @@ const publicationTarget = (
         brandTimezone: entry.brandTimezone,
         editorialStatus: entry.editorialStatus ?? EditorialStatus.Planning,
         currentAt: entry.at,
+        currentTimezone: entry.plannedTimezone,
         version: entry.version ?? 1,
         ...(initialLocal === undefined ? {} : { initialLocal }),
       };
@@ -160,6 +163,12 @@ export function CalendarPage({ brandId }: { brandId: string }) {
     queryFn: async () => unwrapResult(await listCalendarEntries({ data: request })),
     placeholderData: keepPreviousData,
     enabled: zone !== null,
+    refetchInterval: (current) =>
+      current.state.data?.entries.some(
+        (entry) => entry.publication?.state === AutoPublishState.Publishing,
+      )
+        ? PUBLISHING_REFRESH_MS
+        : false,
   });
 
   const activeZone = zone ?? "UTC";

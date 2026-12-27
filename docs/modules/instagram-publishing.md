@@ -75,7 +75,7 @@ The channel stays the single place where the account is connected and configured
 |---|---|
 | Account | Username, name, follower count (read from Instagram, read-only); "Atualizar dados" |
 | Connection | Status (`active`, `expiring`, `expired`, `revoked`), connected by and when, expiry ("Não informado pelo Instagram" when Meta did not send one; the app never claims the token does not expire), permissions granted and missing ("Não informadas pelo Instagram" when Meta did not say), button "Testar conexão", "Reconectar", "Desconectar" (deletes the stored token; the confirmation warns that access must also be removed in Meta) |
-| Publishing | "Publicar automaticamente" on/off for the channel (the default for new channel rows), today's quota read from `content_publishing_limit`, the lateness window (section 6) |
+| Publishing | Channel default switch hidden since 2026-12-27 (SA-12: nothing applies it yet); today's quota read from `content_publishing_limit`, the lateness window (section 6) |
 | Metrics | "Coletar métricas" on/off (default on), last collection and its result |
 | History | Last connection events and the last failures (codes only) |
 
@@ -87,36 +87,55 @@ Table `channel_connections` (proposal): `channel_id`, `brand_id`, `provider`, `e
 
 | Need | Proposal |
 |---|---|
-| **JPEG** | The display copy is WebP, so it cannot be sent as is. **As built (first delivery): the job publishes the original and only when it is a JPEG of at most 8 MiB**; a PNG or WebP original fails with `media_not_ready` before anything is sent. The JPEG derivative proposed here (long side up to 1440 px, made in the browser when the content is scheduled, validated by the server like the other derivatives) is **not built** and is the next step to remove this limit |
+| **JPEG** | Built 2026-12-27 (decision O3). An original that is PNG, WebP or a JPEG above 8 MiB gets a **publish copy**: JPEG, sRGB (canvas), transparency over white, width up to 1440 px, same ratio, at most 8 MiB, key `<storage_key>-publish` in the private bucket (`media_versions.publish_key`, `publish_bytes`). A JPEG up to 8 MiB is sent as it is (Meta scales its width). The copy is made in the browser (`makePublishCopy`, `resize.ts`) from a short signed URL of the original, validated by the server (`validatePublishCopy`) and requires `media.upload`. It is made **when the content editor, the send dialog or the approval screen needs it**, so files uploaded before this change get it the same way, without a new approval. A ready copy is never uploaded again. It counts in the quota and is removed with the original (publication purge, permanent delete) |
 | **Public URL** | Create a **presigned GET URL** (10 to 15 minutes) with `ServerStorage` right before creating the container and pass it as `image_url`/`video_url`. The bucket stays private, the URL is not stored (DATA-15, `r2-storage.md`). Check that Meta accepts the R2 presigned host (query-string signed URL, no redirects) in the first test |
 | **Purge** | The original and planning files are purged only after the content is `published`; automatic publishing must run **before** that, and `publish_content` must be allowed only when the channel rows are `published_auto`/`published_manually` |
-| **Ratios** | Instagram feed accepts a range of ratios (see [content-publication.md](content-publication.md) section 7: still not verified against Meta). Block scheduling when the first file is outside the verified range instead of letting Meta crop it |
-| **Carousel** | 2 to 20 **images** (as built), ordered by `content_revision_media.position`; each child is a container with `is_carousel_item=true`, then a parent container. Videos inside a carousel are not supported yet (a child video needs its own processing wait) |
-| **Video** | A Post (`image`) may carry one image (JPEG) **or one MP4 video**; a video in a Post is published as a Reel (`media_type=REELS`), because the API publishes feed videos that way (decision 2026-10-28). Reels and Stories accept one MP4 original (`video/mp4`) as built (the library also stores MOV, WebM and other videos, but only `video/mp4` can be published; any other type is refused with `media_not_ready`); Meta's size, length and codec limits were **not read** and the library keeps no reduced copy (content-publication.md P3), so a large video may be refused by Meta (`instagram_rejected` or `media_not_ready`) |
+| **Ratios** | Feed images and carousel images must be between 4:5 and 1.91:1 (audit 11.1), checked from the stored width and height. The image is never cropped or padded: what was approved is what is sent. Stories have no ratio rule (9:16 recommended by Meta) |
+| **Carousel** | 2 to 20 images and videos, mixed, ordered by `content_revision_media.position`; each item is a container with `is_carousel_item=true` (a video item with `media_type=VIDEO`), then a parent container. With a video, the items are created in one tick, saved in `publish_attempts.child_container_ids`, and the parent is created only when every item is `FINISHED` |
+| **Video** | MP4 or MOV (`video/mp4`, `video/quicktime`); other video types are refused. A Post with one video and a Reel are published with `media_type=REELS` (3 s to 15 min, up to 300 MB); a story video 3 to 60 s, up to 100 MB. The duration is the one measured by the browser at upload (unknown = not checked). Codecs (H264 or HEVC, AAC) are not checked |
 
 ### 5.3 What is published
 
 The **approved revision**, never the draft: caption = the channel row's caption adjustment, else the base caption, taken from `content_revisions.snapshot`; files = `content_revision_media` of `approved_revision_id`; format from the snapshot (`post`, `carousel`, later `reel`, `story`). Rules before scheduling or publishing:
 
-- Caption length up to 2,200 characters (the editor already warns); more than 30 hashtags is refused by Instagram, so warn.
-- A channel row with a format the adapter does not support in the current phase (for example `reel` in phase 1) stays manual and the editor says so.
-- Changing the date of an **approved** item already audits and notifies; with automation it also changes the job's due time. A content reopened after approval loses its approved revision and its auto-publication is cancelled in the same transaction.
+- Caption length up to 2,200 characters and at most 30 hashtags (`publish_caption_too_long`, `publish_too_many_hashtags`).
+- **Before approval** (2026-12-27): the editor, the send dialog and the team approval screen list every reason (`PublishabilityReason`) for each Instagram row. `submitForApproval` and `approveOnBehalf` refuse a content whose **automatic** rows have a reason; manual rows only warn. The client's approval in the portal is not blocked.
+- Every format can be scheduled: post (image or video), carousel, reel and story (owner decision, 2026-12-27). Stories take **no caption**, so no caption rule applies to them.
+- **Only what was approved is published** (2026-12-27). A row is sent only when its row, channel, format and local day are in the approved version; otherwise it fails with `publish_version_mismatch`. A change of the time on the same day is published at the new time (it needs no new approval, although the content still refuses it while approved).
+- One publishability check (`lib/shared/social/publishability.ts`) is used by the screens, the send and on-behalf server functions, "Publicar agora" and the job: all refuse the same files and captions.
+- Changing the date of an **approved** item already audits and notifies; with automation it also changes the job's due time. A content reopened or rescheduled after approval loses its approved revision, and the pending retry and failure of its rows are cleared in the same transaction. While any row of the content is `publishing`, the approval cannot be removed (`publish_in_progress`).
 
-### 5.4 Scheduler (the hard constraint)
+### 5.4 Scheduler
 
-The current jobs run **once a day** on Vercel Hobby. Publishing "at 18:30" needs a trigger every few minutes.
+**Decided 2026-12-27 (owner):** the trigger is **the owner's own API**, which calls the route every minute. No `pg_cron`, `pg_net`, Vault secret or other extension is used for publishing. The daily Vercel cron of `vercel.json` (09:30 UTC) stays as a backup.
 
-| Option | Cost | Precision | Notes |
-|---|---|---|---|
-| Vercel **Pro** crons | Paid plan | Down to 1 minute | Simplest: one more route, same `CRON_SECRET` model |
-| External free scheduler (cron-job.org, GitHub Actions `schedule`, Cloudflare Workers Cron) calling `GET /api/cron/publish-due` with the secret | Free | 1 to 5 minutes (GitHub Actions can drift by minutes) | No new platform in the stack if Cloudflare is already used for R2; the secret lives in the scheduler |
-| Supabase `pg_cron` + `pg_net` calling the route | Free (if the extension is enabled) | 1 minute | The database wakes the route; keeps scheduling inside the stack already planned for `pg_cron` |
+| Item | Value |
+|---|---|
+| Method and URL | `GET <SITE_URL>/api/cron/publish-due` (the production origin of the app) |
+| Header | `Authorization: Bearer <CRON_SECRET>` (the value set in the app's environment; never in the URL, never in a log, SEC-4) |
+| Body | none |
+| Frequency | every minute |
+| Caller timeout | 60 seconds. A timeout on the caller side does not stop the run; do **not** retry at once, the next minute covers it |
+| Redirects | do not follow them with the header to another origin; a redirect or an HTML page means the URL is wrong or the deployment is protected |
 
-Recommendation: **`pg_cron` + `pg_net` every minute, with the daily Vercel route as a safety net** (needs the extension enabled, which `pending-external-setup.md` already asks for); fall back to an external scheduler if `pg_net` is not available on the plan. Decide with the owner (open decision A2).
+| Answer | Meaning | What the caller does |
+|---|---|---|
+| `200`, JSON `{ "publishing": {…}, "expiry": {…}, "metrics": {…} }` | The three jobs ran | Nothing |
+| `200` with `"skipped": true` in a job | That job is not configured (`META_*`, `CHANNEL_TOKEN_KEY` or storage missing); nothing was done by it | Alert a person once |
+| `401`, text `Unauthorized` | Missing or wrong bearer, or `CRON_SECRET` not set in the app | Fix the secret; do not retry in a loop |
+| `500`, same JSON with `"ok": false` in a job | A job could not read its work or the database | Next minute; alert after several in a row |
+| `500` or `504` without that JSON | The run crashed or passed the function limit | Same |
 
-How the recommended option works: a `pg_cron` job runs every minute inside the database and uses `pg_net` to send an HTTP `GET` to `/api/cron/publish-due` on the Vercel app with `Authorization: Bearer <CRON_SECRET>`; the route runs the jobs of this module (publish, renew tokens, collect metrics) and answers quickly. The secret for the database call is kept in Supabase Vault, not in the migration (SEC-4, DATA-13). One job in the database, one route in the app: the same route can also be called by the daily Vercel cron as a backup.
+`publishing` carries `started`, `published`, `failed` and `waiting`; `expiry` carries `expiring` and `expired`; `metrics` carries `channels`, `days`, `posts` and `failed` (channels that Meta did not answer; this does not turn the answer into `500`).
 
-Free-plan caveats (**not verified in Supabase's official pages; only the Edge Functions limits were**): the free plan **pauses a project after 7 days without database activity**, and a paused project runs no cron job; a job that writes a row each run (for example a "last tick" record) counts as activity, but a project left alone for long is still at risk. This is acceptable for development; for clients, use a paid plan before go-live (decision A12). `pg_net` limits (request rate, timeout, retention of responses) must be read before the build.
+**A tick every minute is safe, also when two overlap:**
+
+- Rows are claimed under `for update skip locked` and marked `publishing` in the same transaction: a second tick does not see them.
+- An open attempt is **leased** (`publish_attempts.leased_until`, 6 minutes) by the run that works on it, so a slow run is never joined by the next tick. A run that finishes with the attempt still open gives it back (`publish_attempt_yield`) and the next tick continues it. A run that dies keeps the lease until it expires, so the post is delayed by up to 6 minutes and never sent twice. The lease must stay longer than the function duration limit of the host.
+- Every call to Meta has a 20-second timeout.
+- A post refused for the daily limit is not claimed again for 15 minutes.
+- Metrics are claimed per channel (at most once every 10 minutes per channel).
+- At most 3 new posts start per tick, so many posts at the same minute go out over the next minutes.
 
 **Two-phase processing.** A serverless request must stay short and Meta takes up to minutes to process a container, so one tick does not wait:
 
@@ -134,9 +153,15 @@ The first proposal added three publication statuses. To keep the change small (G
 | Mode | `content_channels.publish_mode` (`manual` default, `automatic`), set per channel row by `channel_row_set_publish_mode` after the row exists; only for a connected channel and the formats image, carousel, reel and story |
 | State while automatic | `auto_publish_state`: null (waiting for its time), `publishing`, `failed`. The row stays `planned` in all three, so the dashboard, the calendar and the reminders keep working |
 | Result | `published_via = 'instagram_api'`, `external_media_id`, `published_url` (the permalink), `published_at`; `attempt_count` and `last_error_code` explain a failure |
-| Retry / publish now | `publish_retry_at`: the job treats `coalesce(publish_retry_at, planned_at)` as the due moment; `channel_row_publish_now` sets it. Rescheduling a failed row clears the failure (trigger) |
+| Retry / publish now | `publish_retry_at`: the job treats `coalesce(publish_retry_at, planned_at)` as the due moment; `channel_row_publish_now` sets it, only for an approved (`approved_revision_id`), not cancelled content whose row matches the approved version. Any change of `planned_at` clears it, and rescheduling a failed row also clears the failure (trigger), except `publish_uncertain` and `publish_stuck`, which only "Publicar agora" or "Tentar novamente" clear. Removing the approval clears both (trigger on `content_items`) |
+| Row removal | A channel row that has attempts is never deleted: saving the content without it cancels it (`publication_status = 'cancelled'`, mode back to manual; trigger `content_channels_keep_attempted`). A row being published cannot be removed (`publish_in_progress`) |
+| Time budget | The job releases (`publish_row_release`) the rows it claimed and did not start within its time budget; the next run claims them again |
+| Confirmation | "Publicar agora" and "Tentar novamente" ask for confirmation; after `publish_uncertain` or `publish_stuck` the dialog warns that the post may already be on Instagram |
+| Shown state | One derived state per row (`publicationStateOf`, `PublicationState`, no new column): the label, one pt-BR message and one next action. "Aguardando horário" and "Sai sozinho em" only for approved art; before that "Aguardando aprovação". The message of a failure is the one of its error code; no internal code or Meta text is shown. The same function feeds the editor block, the calendar chip and details and the team approval screen; the portal receives only the published time and link ([portal.md](portal.md)) |
+| Publishing block | Shown for every saved Instagram row, connected or not. Without a connection it gives the reason and "Conectar o Instagram" (never connected) or "Reconectar o Instagram" (link to the brand's channels, `channels.connect`; without it, who to ask). A failed row also offers "Registrar publicação" |
+| Lease | `publish_attempts.leased_until`: set for 6 minutes by the run that claims or resumes an open attempt, ended by `publish_attempt_yield` when the run leaves it open (section 5.4) |
 | Attempts | `publish_attempts` (`attempt_no`, `container_id`, `status`, `error_code`, `provider_error`). Not immutable: its status moves `claimed → container_created → published / failed / uncertain / released`; it is written only by service functions and never deleted |
-| Guard | trigger `content_channels_guard`: a row `publishing` cannot be rescheduled, cancelled, or have its mode changed (`publish_in_progress`) except by the job |
+| Guard | trigger `content_channels_guard`: a row `publishing` cannot be rescheduled, cancelled, or have its mode changed (`publish_in_progress`) except by the job. Trigger `content_items_publish_guard`: the approval of a content with a row `publishing` cannot be removed or replaced |
 | Audit actions | `content_channel.published_auto`, `content_channel.publish_failed`, `content_channel.publish_mode_changed`, `content_channel.publish_requested`, `channel.connected`, `channel.disconnected`, `channel.connection_lost` (ids only, SEC-12) |
 | Notification kinds | `content.publish_failed`, `content.published_auto`, `channel.connection_expiring`, `channel.connection_expired` |
 | Actions | `channels.connect` (requires `channels.update`, starting role `manager`); `content.publish_manual` covers mode, retry and publish now |
@@ -166,7 +191,11 @@ Rules:
 - **Storage is small**: a few hundred rows per account per month; no files. Keep everything; decide any retention later.
 - **Minimal personal data** (SEC-12): only aggregates. Audience is aggregated by Meta; nothing about individual followers or commenters is collected.
 - **Client visibility.** The portal never reads these tables; a future `portal_*` function returns explicit columns, per the portal rules (DATA-2). Whether the client sees all metrics is a decision of the metrics module.
-- **Cost of collection.** One scheduled job (daily for the account, hourly ticks for the post age buckets) using the same scheduler and the same token reader as publishing; failures are recorded per channel and surface on the connection panel. Respect Meta's rate limits (to be read from the reference) and stop on `connection_expired`.
+- **Cost of collection.** One job on the same trigger and token reader as publishing. Respect Meta's rate limits (to be read from the reference) and stop on `connection_expired`.
+- **Every channel, every day.** A run works through the due channels until its time budget ends. A channel is due one hour after its last complete collection and is claimed at most once every 10 minutes, so an incomplete one is resumed without starving the others.
+- **Account days** are cut in the **brand's time zone**; the missing days (30 at connection, at most 90 back) are fetched oldest first and the last 3 days are fetched again, because Meta revises them. Meta's own day boundary is not verified.
+- **Posts:** the media list is paginated back to 90 days; every post of the last 90 days that misses the measurement of its current age (1 h, 24 h, 7 d, 30 d) is due.
+- **Refused metrics:** when Meta rejects the whole request, each metric is asked alone and the accepted ones are kept. What was refused is recorded on the connection (`last_metrics_error`) and shown in the connection panel. A post whose metrics are all refused gets an empty measurement, which is the record of the refusal and is ignored by every screen. A network error or a rate limit stores nothing and the channel is retried.
 - **Permissions.** A new action to read metrics (`metrics.view`) belongs to the metrics module; collection itself runs as the job and needs none.
 
 ### 5.7 Code placement
@@ -177,12 +206,15 @@ Following the pattern of email ([../standards/base.md](../standards/base.md) sec
 
 | Case | Behavior |
 |---|---|
-| Token expired or revoked by the client | Row becomes `publish_failed` (`connection_expired`); notification with "Reconectar"; nothing retried until reconnected |
+| Token expired or revoked by the client | The row fails (`connection_expired`); the content shows "O Instagram desta marca precisa ser reconectado." and "Reconectar o Instagram"; nothing is retried until reconnected |
 | Meta cannot download the file | One retry with a fresh URL; then `publish_failed` (`media_not_ready`) |
 | `ERROR` in the container | `publish_failed` with the mapped code; the person fixes the file (new version → new approval) or publishes manually |
 | 24-hour limit reached | Row stays `planned` and is retried on the next ticks; the team is notified once (`publish_limit_reached`) |
+| A job run ends before starting every claimed row | The rows are released, not failed, and claimed again on the next run |
 | Late job | Publishes if within a grace window (proposal: 6 hours); beyond it the row becomes `publish_failed` instead of surprising the client with an old post |
 | Content cancelled or date changed while `planned` | The job reads the current row inside the claim, so the change wins; a row already `publishing` cannot be cancelled, only reconciled afterwards |
+| Row differs from the approved version (added row, other channel, format or day) | The row fails with `publish_version_mismatch`; the content is reopened and approved again, or the post is published by hand |
+| Approval lost while an attempt is open (only possible for data older than the guard) | No payload is built: an attempt with a container ends `uncertain` (`publish_uncertain`), one without ends `failed` (`publish_version_mismatch`); the other rows keep publishing |
 | Account rate-limited or Meta outage (HTTP 5xx, code 1/2) | Exponential delay between ticks, at most 5 attempts, then `publish_failed` |
 | Post deleted on Instagram later | Aura Creative keeps its record; no sync in this scope |
 
@@ -221,7 +253,7 @@ All the questions of the proposal were answered on 2026-10-26 by taking the reco
 | ID | Decision |
 |---|---|
 | A1 | Build now, all phases (the product owner asked for it) |
-| A2 | The trigger is `pg_cron` + `pg_net` every minute (or an external scheduler, or Vercel Pro), with the daily Vercel run only as a backup. **Not wired yet**: until it is, a row published through the daily run only starts at 09:30 UTC and the 6-hour lateness window fails most rows. Automatic publishing is therefore not usable in practice before pending item I5 |
+| A2 | **Decided 2026-12-27:** the owner's own API calls `/api/cron/publish-due` every minute (section 5.4), with the daily Vercel run only as a backup. Until that caller is running (pending item I5), a row only starts at 09:30 UTC and the 6-hour lateness window fails most rows |
 | A3 | New action `channels.connect` |
 | A4 | ~~Instagram Login~~ **Changed 2026-12-27:** Unified Login (`config_id`), no Facebook Page; the agency's app does not offer Instagram Login. Built as in section 13 |
 | A5 | JPEG: not built; the job accepts only JPEG originals (section 5.2) |
@@ -305,6 +337,60 @@ All the questions of the proposal were answered on 2026-10-26 by taking the reco
 **Tokens in requests:** `Authorization: Bearer` is used where Meta documents it (`POST /<IG_ID>/media` and `/media_publish`). The reads keep `access_token` in the query string and the code exchange stays a `GET` with `client_secret` in the query, because those are the only documented forms read; the app logs only the path, never the query.
 
 **Not proven:** nothing was run against Meta or in a browser; build not run and e2e not written, by owner decision (resources).
+
+### 2026-12-27, audit batches B01 to B03 ([../audits/scheduling-and-insights.md](../audits/scheduling-and-insights.md) sections 10 and 11)
+
+**Migrations:** `20261228100000_publishing_approved_only.sql` (function `publish_row_matches_approval`; `publish_work` and `channel_row_publish_now` publish only what was approved; `content_channels_guard` drops the retry time on any change of the planned time; trigger `content_items_publish_guard`), `20261228110000_publishing_row_removal.sql` (trigger `content_channels_keep_attempted`; `publish_row_release` accepts an empty code). **Not applied to any remote database**; they come after `20261227100000` and `20261227110000`. Release order: apply the migrations, then deploy the code.
+
+**Code:** `lib/shared/social/publishability.ts` (moved from `instagram-publish.server.ts`; stories have no caption rule), `publication-state.ts`, `publish-codes.ts` (`publish_version_mismatch`); `lib/shared/jobs/publish-due.server.ts` (releases unstarted rows; the database client can be given to `runPublishDue`); `lib/marketing/content/publishing.functions.ts` (`publishNow` checks the approved files and caption); `publish-automation-section.tsx`, `content-step.tsx`, `content-editor.tsx`; messages in `errors.ts`; `database.types.ts` regenerated with `npm run db:types:offline`. **Tests:** pgTAP `27_instagram_publishing`; Vitest `publishability`, `publication-state`, `publish-due.server`.
+
+**Decisions taken while building:** removing the approval also clears an uncertain failure, as section 10 of the audit asks, so after a new approval an automatic row can be sent again (the person saw "Precisa de atenção" before reopening); an attempt left without approval ends uncertain when it has a container; the reason of a refused "Publicar agora" for a long caption or too many hashtags is still the general `instagram_rejected` message until B04 adds its own codes.
+
+**Validation performed:** `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test`, `npm run db:verify`, `npm run check:consistency`, `npm run check:docs`. Build not run and e2e not written, by owner decision (resources).
+
+**Not proven:** nothing was run against Meta, a remote database or a browser, so the publishing block, its dialogs, its link to the channels and the 360 px layout were never seen; the typed query of `publishNow` was checked only by the compiler; concurrency between the job and a reopening was reasoned about, not exercised (the test database has one session).
+
+### 2026-12-27, every format and the JPEG copy (audit batches B05 and B04, decisions O2 and O3)
+
+**Migrations:** `20261228120000_media_publish_copy.sql` (`media_versions.publish_key`, `publish_bytes`; `media_publish_copy_request`, `media_publish_copy_confirm`; delete, storage keys and purge functions include the copy), `20261228130000_publishing_media_formats.sql` (`publish_attempts.child_container_ids`, `publish_attempt_children`, `publish_payload` sends them and the copy). **Not applied to any remote database.** Release order: apply both, then deploy the code (the new job requires the new payload fields).
+
+**Code:** `lib/shared/social/` (`publishability.ts`, `instagram-publish.server.ts`), `lib/shared/jobs/publish-due.server.ts`, `lib/shared/media/` (`resize.ts`, `validate-upload.server.ts`, `publish-copy.functions.ts`), `lib/shared/storage/` (`BrowserStorage.download`), `lib/marketing/content/` (`publish-media.server.ts`, `instagram-targets.ts`, `publishing.functions.ts`, `workflow.functions.ts`), `hooks/marketing/use-instagram-readiness.ts`, `components/marketing/content/` (`instagram-checks.tsx`, `content-step.tsx`, `submit-dialog.tsx`), `components/marketing/approvals/approval-detail-page.tsx`. **Tests:** pgTAP `31_publishing_media`; Vitest `publishability`, `publish-due.server`, `instagram.server`.
+
+**Validation performed:** `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test`, `npm run db:verify`, `npm run check:consistency`, `npm run check:docs`; `database.types.ts` regenerated with `npm run db:types:offline`. Build not run and e2e not written, by owner decision (resources).
+
+**Not proven:** no call to Meta and no browser. In particular: the canvas conversion (colour profile, EXIF rotation, memory with large files), the download of the original from R2 (needs `GET` in the bucket CORS rule), the carousel item call with `media_type=VIDEO` and the wait for the items (Meta's content publishing page names `VIDEO` and the carousel of images and videos, but states no specification, duration or size for a video item, so none is checked), MOV and HEVC acceptance, the ratio of carousel items other than the first, and JPEG originals that are CMYK or wider than 1440 px. Width and height of a JPEG rotated by EXIF are stored as in the file, so its ratio check can be wrong. The server checks the type, size and shape of a copy, not that its picture is the original's: a person with `media.upload` could send a different picture as the copy of a file that has none yet.
+
+### 2026-12-27, audit batches B05 (minute trigger) and B08 (daily collection)
+
+**Migrations:** `20261229100000_publishing_tick_safety.sql` (`publish_attempts.leased_until`, `publish_attempt_yield`, 15-minute pause after the daily limit, `channel_connection_failed` does nothing when the status is already set) and `20261229130000_metrics_collection_catchup.sql` (`last_metrics_error`, `metrics_collection_note`, `metrics_collection_attempted` now claims and returns a boolean, `metrics_media_due` by current age bucket over 90 days, empty measurements ignored by the best posts). **Not applied to any remote database.** Types regenerated with `npm run db:types:offline`. Apply before deploying the code; with the old code, an open attempt is only resumed after its 6-minute lease.
+
+**Code:** `lib/shared/jobs/publish-due.server.ts` (yields open attempts) and `collect-metrics.server.ts` (all due channels within 8 s, zone days, last 3 days again, record of problems); `lib/shared/social/graph.server.ts` (20 s timeout) and `instagram-insights.server.ts` (pagination, metric-by-metric fallback); `lib/shared/dates.ts` (`dayStartSeconds`); `lib/shared/enums.ts` (`MetricsCollectionError`); `lib/marketing/channels/connection-schemas.ts` and the connection panel. **Tests:** pgTAP `26`, `27`; Vitest `publish-due.server`, `collect-metrics.server`, `instagram.server`.
+
+**Checks:** `lint`, `typecheck`, `format:check`, `test` (417 Vitest), `db:verify` (1240 assertions, PGlite, not a real Supabase), `check:consistency`, `check:docs` pass. **Build not run and e2e not written, by owner decision (resources).**
+
+**Not proven:** the owner's caller and the production URL; two ticks truly running at the same time (PGlite has one connection: the lease and claim were tested by calling in sequence); the function duration limit of the host; every Meta behaviour (rate limits, its day boundary, which metrics are refused and with which error code, pagination cursors); the connection panel in a browser. Known limits: a backfill whose first days are all empty can repeat them if the time budget always ends before a day with data; a channel collected every hour asks again for the last 3 days.
+
+### 2026-12-27, audit batches B09 to B11 (one date and publication state)
+
+**Migrations:** `20261230100000_content_publish_date_derived.sql` (`content_publish_day`, triggers, backfill), `20261230110000_content_time_only_reschedule.sql` (`reschedule_channel`) and `20261230120000_publication_state_reads.sql` (`portal_publication_channels`, `portal_request_row`, `portal_list_calendar`, `list_calendar_entries`, `content_publish_info`). **Not applied to any remote database.** Types regenerated with `npm run db:types:offline`. Apply before deploying the code.
+
+**Code:** `lib/marketing/content/publish-date.ts`, `hooks/marketing/use-when-to-publish.ts`, `components/marketing/content/{when-to-publish-field,publish-time-cell}.tsx`, `lib/shared/calendar/{reschedule,publication}.ts`, `components/shared/content/{publication-badge.tsx,status-styles.ts}`, the calendar, approval and portal screens. **Tests:** pgTAP `32_publication_date`; Vitest `publish-date`, `publication`.
+
+**Checks:** `lint`, `typecheck`, `format:check`, `test` (418 Vitest), `db:verify` (1268 assertions, PGlite, not a real Supabase), `check:consistency`, `check:docs` pass. **Build not run and e2e not written, by owner decision (resources).**
+
+**Not proven:** any screen in a browser (the field and the switch, keyboard use, 360 px, the new line on calendar chips), the migrations and the backfill on a real Supabase, `supabase test db`, type generation with the real CLI, and any call to Meta.
+
+**Decisions and limits:** "same day" is the local date of the new time zone against the approved snapshot, as in the publish guard. The derived day uses the zone of each row, so the calendar (brand zone) can show another day for a row in another zone. A pending request is kept on a time-only change: the immutable version keeps the old time and the screens show the current one. A time-only change to a past time of an approved automatic row publishes at the next tick (the dialog warns). The content list sorts by day, not time. Turning "Horários diferentes por canal" off copies the earliest time to every unpublished row. A time-only reschedule increments `content_items.version`.
+
+### Review fixes of 2026-12-27 (sections 9 to 12 of the audit)
+
+**Behaviour:** an unanswered or unreadable `media_publish` is `publish_uncertain`; that failure and `publish_stuck` survive time, mode and approval changes; the same-day rule uses the zone of the approved version; the JPEG copy is confirmed by the server on a key that never had an upload URL, is required before submit and approve, and is shown on the approval screens; captions are cut by code point and a failed store step of the collection is shown; UX items F1 to F18.
+
+**Migrations:** `20261231100000` to `20261231140000`, not applied to any remote database.
+
+**What remains possible:** a JPEG original is still published from `storage_key`, whose upload URL stays valid for about ten minutes after the upload is confirmed; the server checks type, width and ratio of the copy, not that it is the same picture, so a different image can be prepared before approval (the approver sees it); a second upload to the staging key leaves an orphan object. The backfill of `20261230100000` still empties `publish_date` of contents whose rows have no date (an existing migration was not edited, DATA-12).
+
+**Checks:** `lint`, `typecheck`, `format:check`, `test`, `db:verify` (PGlite), `check:consistency`, `check:docs`. Build not run and e2e not written, by owner decision (resources). **Not proven:** any screen in a browser, `CopyObject` on the real R2, the migrations on a real Supabase, any call to Meta.
 
 ## 13. Plan: move the connection to Unified Login (2026-12-27)
 

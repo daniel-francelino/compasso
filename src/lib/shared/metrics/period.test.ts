@@ -13,10 +13,14 @@ describe("presetRange", () => {
     });
   });
 
-  it("covers the current month up to today", () => {
+  it("covers the current month up to yesterday", () => {
     expect(presetRange(PeriodPreset.ThisMonth, "2026-10-26")).toEqual({
       from: "2026-10-01",
-      to: "2026-10-26",
+      to: "2026-10-25",
+    });
+    expect(presetRange(PeriodPreset.ThisMonth, "2026-10-01")).toEqual({
+      from: "2026-10-01",
+      to: "2026-10-01",
     });
   });
 

@@ -12,9 +12,12 @@ export const topPostSchema = z.object({
   caption_excerpt: z.string().nullable(),
   metrics: postMetricsSchema,
   age_bucket: z.string().nullable(),
-  content_channel_id: z.string().nullable(),
-  item_id: z.string().nullable(),
-  item_title: z.string().nullable(),
+  content_channel_id: z.string().nullable().default(null),
+  item_id: z.string().nullable().default(null),
+  item_title: z.string().nullable().default(null),
+  from_app: z.boolean().optional(),
+  measuring: z.boolean().optional(),
+  typical: z.number().nullable().optional(),
 });
 
 export type TopPost = z.infer<typeof topPostSchema>;
@@ -24,6 +27,7 @@ export const breakdownRowSchema = z.object({
   posts: z.number().int(),
   average: z.number(),
   total: z.number(),
+  median: z.number().optional(),
 });
 
 export type BreakdownRow = z.infer<typeof breakdownRowSchema>;
@@ -37,14 +41,14 @@ export const audienceRowSchema = z.object({
 export type AudienceRow = z.infer<typeof audienceRowSchema>;
 
 export const markSchema = z.object({
-  id: z.string().uuid(),
-  channel_id: z.string().uuid().nullable(),
+  id: z.string().default(""),
+  channel_id: z.string().uuid().nullable().default(null),
   kind: z.nativeEnum(MetricMarkKind),
   label: z.string(),
   starts_on: z.string(),
   ends_on: z.string().nullable(),
-  content_item_id: z.string().uuid().nullable(),
-  version: z.number().int(),
+  content_item_id: z.string().uuid().nullable().default(null),
+  version: z.number().int().default(1),
 });
 
 export type Mark = z.infer<typeof markSchema>;

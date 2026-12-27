@@ -1,5 +1,4 @@
-import { Link } from "@tanstack/react-router";
-import { BarChart3, ExternalLink } from "lucide-react";
+import { BarChart3 } from "lucide-react";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/shared/admin/empty-state";
 import { SectionCard } from "@/components/shared/admin/section-card";
@@ -11,17 +10,29 @@ import {
   RankBars,
   StackedBars,
 } from "@/components/shared/metrics/charts";
-import { StatTile } from "@/components/shared/metrics/stat-tile";
-import { MetricKey, MetricMarkKind } from "@/lib/shared/enums";
-import { formatDateOnly, formatDate, formatNumber, formatPercent } from "@/lib/shared/format";
-import { deltaOf, engagementRate, followerGain } from "@/lib/shared/metrics/compute";
+import { AudienceShares } from "@/components/shared/metrics/audience-shares";
+import { HeadlineTiles } from "@/components/shared/metrics/headline-tiles";
+import { TopPosts } from "@/components/shared/metrics/top-posts";
+import { MetricGranularity, MetricKey, MetricMarkKind } from "@/lib/shared/enums";
+import { formatDateOnly, formatNumber } from "@/lib/shared/format";
+import {
+  MIN_POSTS_IN_PERIOD,
+  MIN_POSTS_PER_GROUP,
+  POST_MIN_AGE_DAYS,
+  comparableGroups,
+  followerGain,
+  isYearComparison,
+  medianOf,
+  previousPeriodTitle,
+} from "@/lib/shared/metrics/comparison";
+import { alignSeries, bucketStarts } from "@/lib/shared/metrics/compute";
 import type { Mark } from "@/lib/shared/metrics/dto";
 import { formatKeyLabel, weekdayPlural } from "@/lib/shared/metrics/insights";
-import { MIN_POSTS_TO_COMPARE } from "@/lib/shared/metrics/highlights";
 import { PostRanking, postRankingLabels } from "@/lib/shared/metrics/ranking";
 import {
   type Analysis,
   MetricBlockKind,
+  MetricsViewer,
   type ReportBlock,
   metricBlockLabels,
 } from "@/lib/shared/metrics/report";
@@ -34,28 +45,35 @@ const markKindLabels: Record<MetricMarkKind, string> = {
   [MetricMarkKind.Other]: "Marca",
 };
 
-const TOP_ENTRIES = 5;
-
 type BlockContext = {
   analysis: Analysis;
   zone: string;
   rankBy: PostRanking;
-  linkContent: boolean;
-  comparing: boolean;
+  viewer: MetricsViewer;
 };
 
 const NoData = () => <EmptyState compact icon={BarChart3} title="Sem dados neste período" />;
 
 const seriesOf = (analysis: Analysis, key: MetricKey) => analysis.overview.series[key] ?? [];
 
-const previousOf = (analysis: Analysis, key: MetricKey) =>
-  analysis.overview.previous_series?.[key] ?? null;
+const axisOf = ({ overview }: Analysis) =>
+  bucketStarts(overview.from, overview.to, overview.granularity);
+
+const alignedOf = (analysis: Analysis, key: MetricKey) =>
+  alignSeries(seriesOf(analysis, key), axisOf(analysis));
+
+const previousOf = (analysis: Analysis, key: MetricKey) => {
+  const { previous_from: from, previous_to: to, granularity } = analysis.overview;
+  const points = analysis.overview.previous_series?.[key];
+  if (points === undefined || from === null || to === null) return null;
+  return alignSeries(points, bucketStarts(from, to, granularity));
+};
+
+const previousLabelOf = ({ overview }: Analysis): string =>
+  previousPeriodTitle(isYearComparison(overview));
 
 const chartMarks = (analysis: Analysis): ChartMark[] => {
-  const starts = seriesOf(analysis, MetricKey.Reach)
-    .concat(seriesOf(analysis, MetricKey.FollowersTotal))
-    .map((point) => point.start)
-    .sort();
+  const starts = axisOf(analysis);
   const first = starts[0];
   if (first === undefined) return [];
   return analysis.marks.flatMap((mark) => {
@@ -64,64 +82,9 @@ const chartMarks = (analysis: Analysis): ChartMark[] => {
   });
 };
 
-function SummaryBlock({ analysis, comparing }: BlockContext) {
-  const { totals, previous_totals: previous } = analysis.overview;
-  const compare = (key: MetricKey, field: "sum" | "avg") =>
-    comparing
-      ? deltaOf(totals[key]?.[field], previous?.[key]?.[field])
-      : deltaOf(undefined, undefined);
-  const gain = followerGain(totals[MetricKey.FollowersTotal]);
-  const previousGain = followerGain(previous?.[MetricKey.FollowersTotal]);
-  const followers = totals[MetricKey.FollowersTotal];
-  const reach = totals[MetricKey.Reach];
-  const sumOf = (key: MetricKey) => (totals[key] ? formatNumber(totals[key].sum) : null);
+function SummaryBlock({ analysis, viewer }: BlockContext) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <StatTile
-        label="Seguidores"
-        value={followers ? formatNumber(followers.last) : null}
-        caption={
-          gain === undefined
-            ? undefined
-            : `${gain >= 0 ? "+" : "−"}${formatNumber(Math.abs(gain))} no período`
-        }
-        delta={comparing ? deltaOf(gain, previousGain) : deltaOf(undefined, undefined)}
-      />
-      <StatTile
-        label="Alcance médio por dia"
-        value={reach ? formatNumber(reach.avg) : null}
-        caption="Pessoas diferentes que viram o conteúdo"
-        delta={compare(MetricKey.Reach, "avg")}
-      />
-      <StatTile
-        label="Visualizações"
-        value={sumOf(MetricKey.Views)}
-        delta={compare(MetricKey.Views, "sum")}
-      />
-      <StatTile
-        label="Interações"
-        value={sumOf(MetricKey.Interactions)}
-        caption="Curtidas, comentários, salvamentos e compartilhamentos"
-        delta={compare(MetricKey.Interactions, "sum")}
-      />
-      <StatTile
-        label="Visitas ao perfil"
-        value={sumOf(MetricKey.ProfileViews)}
-        delta={compare(MetricKey.ProfileViews, "sum")}
-      />
-      <StatTile
-        label="Posts publicados"
-        value={formatNumber(analysis.overview.posts_published)}
-        delta={
-          comparing
-            ? deltaOf(
-                analysis.overview.posts_published,
-                analysis.overview.previous_posts_published ?? undefined,
-              )
-            : deltaOf(undefined, undefined)
-        }
-      />
-    </div>
+    <HeadlineTiles overview={analysis.overview} showCoverage={viewer === MetricsViewer.Team} />
   );
 }
 
@@ -133,9 +96,10 @@ function FollowersBlock({ analysis }: BlockContext) {
   const last = points.at(-1)?.value ?? 0;
   return (
     <GrowthChart
-      current={points}
+      current={alignedOf(analysis, MetricKey.FollowersTotal)}
       previous={previousOf(analysis, MetricKey.FollowersTotal)}
       marks={chartMarks(analysis)}
+      previousLabel={previousLabelOf(analysis)}
       label="Seguidores"
       description={`Seguidores foram de ${formatNumber(first)} para ${formatNumber(last)} no período${
         gain === undefined ? "" : ` (${gain >= 0 ? "+" : "−"}${formatNumber(Math.abs(gain))})`
@@ -144,28 +108,33 @@ function FollowersBlock({ analysis }: BlockContext) {
   );
 }
 
-function ReachBlock({ analysis }: BlockContext) {
-  const reach = seriesOf(analysis, MetricKey.Reach);
+function ReachBlock({ analysis, viewer }: BlockContext) {
+  const { granularity, reach_basis: basis } = analysis.overview;
+  const summedBefore = basis === undefined && granularity !== MetricGranularity.Day;
   const views = seriesOf(analysis, MetricKey.Views);
+  const onlyViews = viewer === MetricsViewer.Client && views.length > 0;
+  const reach = summedBefore || onlyViews ? [] : seriesOf(analysis, MetricKey.Reach);
   if (reach.length === 0 && views.length === 0) return <NoData />;
   const total = analysis.overview.totals[MetricKey.Reach];
   return (
     <div className="space-y-4">
       {reach.length > 0 ? (
         <GrowthChart
-          current={reach}
+          current={alignedOf(analysis, MetricKey.Reach)}
           previous={previousOf(analysis, MetricKey.Reach)}
           marks={chartMarks(analysis)}
-          label="Alcance"
+          previousLabel={previousLabelOf(analysis)}
+          label="Alcance médio por dia"
           color={seriesColors[0]}
-          description={`Alcance somado por período, média de ${formatNumber(total?.avg ?? 0)} por dia.`}
+          description={`Alcance médio por dia de ${formatNumber(total?.avg ?? 0)} no período.`}
         />
       ) : null}
       {views.length > 0 ? (
         <GrowthChart
-          current={views}
+          current={alignedOf(analysis, MetricKey.Views)}
           previous={previousOf(analysis, MetricKey.Views)}
           marks={[]}
+          previousLabel={previousLabelOf(analysis)}
           label="Visualizações"
           color={seriesColors[1]}
           description="Visualizações somadas por período."
@@ -183,238 +152,107 @@ const STACK = [
 ];
 
 function InteractionsBlock({ analysis }: BlockContext) {
-  const starts = [
-    ...new Set(STACK.flatMap((item) => seriesOf(analysis, item.key).map((point) => point.start))),
-  ].sort();
-  if (starts.length === 0) return <NoData />;
-  const data = starts.map((start) => ({
+  if (STACK.every((item) => seriesOf(analysis, item.key).length === 0)) return <NoData />;
+  const data = axisOf(analysis).map((start) => ({
     start,
     ...Object.fromEntries(
-      STACK.map((item) => [
-        item.key,
-        seriesOf(analysis, item.key).find((point) => point.start === start)?.value ?? 0,
-      ]),
+      STACK.flatMap((item) => {
+        const point = seriesOf(analysis, item.key).find((entry) => entry.start === start);
+        return point ? [[item.key, point.value]] : [];
+      }),
     ),
   }));
-  const rate = engagementRate(
-    analysis.overview.totals[MetricKey.Interactions]?.sum,
-    analysis.overview.totals[MetricKey.Reach]?.sum,
-  );
   return (
-    <div className="space-y-3">
-      <StackedBars
-        data={data}
-        series={STACK}
-        description="Curtidas, comentários, salvamentos e compartilhamentos por período."
-      />
-      {rate === null ? null : (
-        <p className="text-sm text-muted-foreground">
-          Taxa de engajamento: <strong className="text-foreground">{formatPercent(rate, 1)}</strong>{" "}
-          (interações divididas pelo alcance).
-        </p>
-      )}
-    </div>
+    <StackedBars
+      data={data}
+      series={STACK}
+      description="Curtidas, comentários, salvamentos e compartilhamentos por período."
+    />
   );
 }
 
-function TopPostsBlock({ analysis, zone, rankBy, linkContent }: BlockContext) {
-  const posts = analysis.topPosts.filter((post) => (post.metrics[rankBy] ?? 0) > 0);
-  if (posts.length === 0) return <NoData />;
-  const top = Math.max(...posts.map((post) => post.metrics[rankBy] ?? 0));
-  return (
-    <ol className="space-y-3">
-      {posts.map((post, index) => {
-        const value = post.metrics[rankBy] ?? 0;
-        return (
-          <li
-            key={post.external_media_id}
-            className="space-y-1.5 rounded-xl border border-border p-3"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <p className="min-w-0 text-sm text-foreground">
-                <span className="font-semibold">{index + 1}. </span>
-                {post.caption_excerpt?.trim() || "Post sem legenda"}
-              </p>
-              <p className="text-sm font-semibold text-foreground">
-                {formatNumber(value)}{" "}
-                <span className="font-normal text-muted-foreground">
-                  {postRankingLabels[rankBy].toLowerCase()}
-                </span>
-              </p>
-            </div>
-            <div className="h-2 rounded-full bg-muted" aria-hidden="true">
-              <div
-                className="h-2 rounded-full bg-chart-1"
-                style={{ width: `${Math.max(4, Math.round((value / top) * 100))}%` }}
-              />
-            </div>
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span>
-                {formatDate(post.posted_at, zone)} ·{" "}
-                {formatKeyLabel(post.product_type ?? post.media_type)}
-              </span>
-              {post.item_title ? (
-                linkContent && post.item_id ? (
-                  <Link
-                    to="/admin/marketing/content/$itemId"
-                    params={{ itemId: post.item_id }}
-                    className="text-primary underline-offset-4 hover:underline"
-                  >
-                    Conteúdo: {post.item_title}
-                  </Link>
-                ) : (
-                  <span>Conteúdo: {post.item_title}</span>
-                )
-              ) : (
-                <span>Publicado fora do Aura Creative</span>
-              )}
-              {post.permalink ? (
-                <a
-                  href={post.permalink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
-                >
-                  Abrir no Instagram
-                  <ExternalLink className="size-3" aria-hidden="true" />
-                </a>
-              ) : null}
-            </p>
-          </li>
-        );
-      })}
-    </ol>
-  );
+function TopPostsBlock({ analysis, zone, rankBy, viewer }: BlockContext) {
+  if (analysis.topPosts.length === 0) return <NoData />;
+  return <TopPosts posts={analysis.topPosts} zone={zone} rankBy={rankBy} viewer={viewer} />;
 }
 
 const rankItems = (rows: Analysis["formats"], label: (key: string) => string) =>
-  rows
-    .filter((row) => row.posts >= MIN_POSTS_TO_COMPARE)
-    .map((row) => ({
-      key: row.key,
-      label: `${label(row.key)} (${row.posts})`,
-      value: row.average,
-    }));
+  comparableGroups(rows).map((row) => ({
+    key: row.key,
+    label: `${label(row.key)} (${row.posts})`,
+    value: medianOf(row),
+  }));
+
+function FewPosts() {
+  return (
+    <EmptyState
+      compact
+      icon={BarChart3}
+      title="Poucos posts para comparar"
+      description={`São necessários ao menos ${MIN_POSTS_IN_PERIOD} posts com ${POST_MIN_AGE_DAYS} dias ou mais no período, e ${MIN_POSTS_PER_GROUP} por grupo.`}
+    />
+  );
+}
 
 function FormatsBlock({ analysis, rankBy }: BlockContext) {
   const items = rankItems(analysis.formats, formatKeyLabel);
-  if (items.length === 0) {
-    return (
-      <EmptyState
-        compact
-        icon={BarChart3}
-        title="Poucos posts para comparar"
-        description={`São necessários ao menos ${MIN_POSTS_TO_COMPARE} posts por formato no período.`}
-      />
-    );
-  }
+  if (items.length === 0) return <FewPosts />;
+  const label = postRankingLabels[rankBy].toLowerCase();
   return (
     <RankBars
       items={items}
-      valueLabel={`Média de ${postRankingLabels[rankBy].toLowerCase()} por post`}
+      valueLabel={`Mediana de ${label} por post`}
       format={(value) => formatNumber(value)}
-      description={`Média de ${postRankingLabels[rankBy].toLowerCase()} por post, por formato. O número entre parênteses é a quantidade de posts.`}
+      description={`Mediana de ${label} por post, por formato. O número entre parênteses é a quantidade de posts.`}
     />
   );
 }
 
 function ScheduleBlock({ analysis, rankBy }: BlockContext) {
   const days = rankItems(analysis.weekdays, (key) => weekdayPlural[Number(key)] ?? key);
-  const hours = analysis.hours
-    .filter((row) => row.posts >= MIN_POSTS_TO_COMPARE)
-    .map((row) => ({ key: row.key, label: `${row.key}h`, value: row.average }))
+  const hours = comparableGroups(analysis.hours)
+    .map((row) => ({ key: row.key, label: `${row.key}h`, value: medianOf(row) }))
     .sort((left, right) => Number(left.key) - Number(right.key));
-  if (days.length === 0 && hours.length === 0) {
-    return (
-      <EmptyState
-        compact
-        icon={BarChart3}
-        title="Poucos posts para comparar"
-        description={`São necessários ao menos ${MIN_POSTS_TO_COMPARE} posts por dia ou horário no período.`}
-      />
-    );
-  }
+  if (days.length === 0 && hours.length === 0) return <FewPosts />;
   const label = postRankingLabels[rankBy].toLowerCase();
   return (
     <div className="space-y-4">
       {days.length > 0 ? (
         <RankBars
           items={days}
-          valueLabel={`Média de ${label}`}
-          description={`Média de ${label} por post, por dia da semana.`}
+          valueLabel={`Mediana de ${label}`}
+          description={`Mediana de ${label} por post, por dia da semana.`}
         />
       ) : null}
       {hours.length > 0 ? (
         <ColumnBars
           items={hours}
-          valueLabel={`Média de ${label}`}
-          description={`Média de ${label} por post, por horário.`}
+          valueLabel={`Mediana de ${label}`}
+          description={`Mediana de ${label} por post, por horário.`}
         />
       ) : null}
     </div>
   );
 }
 
-const topEntries = (breakdown: Analysis["audience"][number]["breakdown"], limit: number) =>
-  Object.entries(breakdown)
-    .flatMap(([key, value]) => (typeof value === "number" ? [{ key, label: key, value }] : []))
-    .sort((left, right) => right.value - left.value)
-    .slice(0, limit);
-
 function AudienceBlock({ analysis }: BlockContext) {
-  const latest = new Map(analysis.audience.map((row) => [row.dimension, row.breakdown]));
-  const country = latest.get("country");
-  const city = latest.get("city");
-  const ageGender = latest.get("age_gender");
-  const age = ageGender?.["age"];
-  const gender = ageGender?.["gender"];
-  const asItems = (record: Record<string, number> | number | undefined) =>
-    typeof record === "object" ? topEntries(record, TOP_ENTRIES) : [];
-  const sections: [string, ReturnType<typeof topEntries>][] = [
-    ["Países", country ? topEntries(country, TOP_ENTRIES) : []],
-    ["Cidades", city ? topEntries(city, TOP_ENTRIES) : []],
-    ["Idade", asItems(age)],
-    ["Gênero", asItems(gender)],
-  ];
-  const filled = sections.filter(([, items]) => items.length > 0);
-  if (filled.length === 0) {
-    return (
-      <EmptyState
-        compact
-        icon={BarChart3}
-        title="Audiência indisponível"
-        description="O Instagram só entrega esses dados para perfis com 100 seguidores ou mais."
-      />
-    );
-  }
-  return (
-    <div className="grid gap-6 md:grid-cols-2">
-      {filled.map(([title, items]) => (
-        <div key={title} className="space-y-1">
-          <h4 className="text-sm font-semibold text-foreground">{title}</h4>
-          <RankBars
-            items={items}
-            valueLabel="Seguidores"
-            description={`${title} com mais seguidores.`}
-          />
-        </div>
-      ))}
-    </div>
-  );
+  return <AudienceShares rows={analysis.audience} />;
 }
 
-function PlanBlock({ analysis }: BlockContext) {
+function PlanBlock({ analysis, viewer }: BlockContext) {
   const plan = analysis.plan;
   const rows: [string, number][] = [
     ["Planejados no período", plan.planned],
     ["Publicados", plan.published],
+  ];
+  const internal: [string, number][] = [
     ["Com publicação automática", plan.automatic],
     ["Publicados automaticamente", plan.published_automatically],
     ["Que falharam", plan.failed],
   ];
   return (
     <dl className="grid gap-2 sm:grid-cols-2">
-      {rows.map(([label, value]) => (
+      {(viewer === MetricsViewer.Team ? [...rows, ...internal] : rows).map(([label, value]) => (
         <div
           key={label}
           className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm"
@@ -433,8 +271,8 @@ function MarksBlock({ analysis }: BlockContext) {
   }
   return (
     <ul className="space-y-2">
-      {analysis.marks.map((mark: Mark) => (
-        <li key={mark.id} className="rounded-lg border border-border p-3 text-sm">
+      {analysis.marks.map((mark: Mark, index) => (
+        <li key={`${mark.id}-${index}`} className="rounded-lg border border-border p-3 text-sm">
           <p className="font-medium text-foreground">{mark.label}</p>
           <p className="text-xs text-muted-foreground">
             {markKindLabels[mark.kind]} · {formatDateOnly(mark.starts_on)}
@@ -459,33 +297,47 @@ const renderers: Record<MetricBlockKind, (context: BlockContext) => ReactNode> =
   [MetricBlockKind.Marks]: MarksBlock,
 };
 
+const clientTitles: Partial<Record<MetricBlockKind, string>> = {
+  [MetricBlockKind.Followers]: "Seguidores ao longo do período",
+  [MetricBlockKind.Reach]: "Alcance ao longo do período",
+};
+
+const VIEWS_TITLE = "Visualizações ao longo do período";
+
+const titleOf = (block: ReportBlock, viewer: MetricsViewer, analysis: Analysis): string => {
+  if (block.title) return block.title;
+  const showsViews =
+    viewer === MetricsViewer.Client &&
+    block.kind === MetricBlockKind.Reach &&
+    seriesOf(analysis, MetricKey.Views).length > 0;
+  if (showsViews) return VIEWS_TITLE;
+  const client = viewer === MetricsViewer.Client ? clientTitles[block.kind] : undefined;
+  return client ?? metricBlockLabels[block.kind];
+};
+
 export function MetricsBlocks({
   analysis,
   blocks,
   rankBy = PostRanking.Reach,
-  linkContent,
+  viewer,
 }: {
   analysis: Analysis;
   blocks: ReportBlock[];
   rankBy?: PostRanking;
-  linkContent: boolean;
+  viewer: MetricsViewer;
 }) {
   const context: BlockContext = {
     analysis,
     zone: analysis.overview.timezone,
     rankBy,
-    linkContent,
-    comparing: analysis.overview.previous_totals !== null,
+    viewer,
   };
   return (
     <div className="space-y-4">
       {blocks.map((block, index) => {
         const Render = renderers[block.kind];
         return (
-          <SectionCard
-            key={`${block.kind}-${index}`}
-            title={block.title || metricBlockLabels[block.kind]}
-          >
+          <SectionCard key={`${block.kind}-${index}`} title={titleOf(block, viewer, analysis)}>
             <Render {...context} />
             {block.comment ? (
               <p className="rounded-lg bg-accent px-3 py-2 text-sm text-accent-foreground">

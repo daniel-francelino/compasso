@@ -48,12 +48,23 @@ const toPreviewMedia = (
   }));
 
 function PublicationDate({ request, channel }: { request: PortalRequest; channel: PortalChannel }) {
-  if (!channel.plannedAt) return <>Publicação sem data definida</>;
+  const instant = channel.publishedAt ?? channel.plannedAt;
+  if (!instant) return <>Publicação sem data definida</>;
   const zone = channel.plannedTimezone ?? request.brandTimezone ?? DEFAULT_ZONE;
   return (
     <span className="inline-flex items-center gap-1">
-      Publicação: {formatInZone(channel.plannedAt, zone)}
+      {channel.publishedAt ? "Publicado em" : "Publicação:"} {formatInZone(instant, zone)}
       <InfoTip label={`Fuso horário: ${zone}`}>Fuso horário: {zone}</InfoTip>
+      {channel.publishedUrl ? (
+        <a
+          href={channel.publishedUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline"
+        >
+          Ver no Instagram
+        </a>
+      ) : null}
     </span>
   );
 }

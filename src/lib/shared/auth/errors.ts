@@ -295,7 +295,7 @@ const catalog: Record<string, CatalogEntry> = {
   },
   not_approved: {
     category: ErrorCode.Invalid,
-    message: "Só é possível registrar a publicação de uma versão aprovada.",
+    message: "Só é possível publicar ou registrar a publicação de uma versão aprovada.",
   },
   requires_new_revision: {
     category: ErrorCode.Invalid,
@@ -359,11 +359,15 @@ const catalog: Record<string, CatalogEntry> = {
   },
   connection_expired: {
     category: ErrorCode.Denied,
-    message: "A conexão com o Instagram expirou. Reconecte o canal.",
+    message: "O Instagram desta marca precisa ser reconectado.",
   },
   format_not_supported: {
     category: ErrorCode.Invalid,
     message: "Este formato ainda não pode ser publicado automaticamente.",
+  },
+  publish_version_mismatch: {
+    category: ErrorCode.Invalid,
+    message: "O conteúdo mudou depois da aprovação. Envie para nova aprovação.",
   },
   publish_in_progress: {
     category: ErrorCode.Conflict,
@@ -371,20 +375,27 @@ const catalog: Record<string, CatalogEntry> = {
   },
   publish_too_late: {
     category: ErrorCode.Invalid,
-    message: "O horário planejado já passou há tempo demais. Publique à mão ou tente de novo.",
+    message: "O horário passou há mais de 6 horas.",
   },
   publish_limit_reached: {
     category: ErrorCode.Unavailable,
-    message: "O Instagram atingiu o limite de publicações de hoje. Vamos tentar de novo.",
+    message: "O limite diário de publicações do Instagram foi atingido.",
+  },
+  publish_caption_too_long: {
+    category: ErrorCode.Invalid,
+    message: "A legenda passa de 2.200 caracteres.",
+  },
+  publish_too_many_hashtags: {
+    category: ErrorCode.Invalid,
+    message: "O Instagram aceita até 30 hashtags na legenda.",
   },
   media_not_ready: {
     category: ErrorCode.Invalid,
-    message:
-      "Os arquivos não puderam ser preparados para o Instagram. Confira o formato e o tamanho.",
+    message: "O arquivo não pode ser publicado no Instagram.",
   },
   instagram_rejected: {
     category: ErrorCode.Invalid,
-    message: "O Instagram recusou a publicação. Confira o conteúdo e tente de novo.",
+    message: "O Instagram recusou esta publicação.",
   },
   publish_uncertain: {
     category: ErrorCode.Unavailable,
@@ -393,7 +404,13 @@ const catalog: Record<string, CatalogEntry> = {
   },
   publish_stuck: {
     category: ErrorCode.Unavailable,
-    message: "A publicação demorou demais e foi interrompida. Tente de novo.",
+    message:
+      "A publicação demorou demais e foi interrompida. Confira no Instagram antes de tentar de novo.",
+  },
+  publish_copy_missing: {
+    category: ErrorCode.Invalid,
+    message:
+      "A imagem ainda precisa ser preparada para o Instagram. Abra o conteúdo e aguarde a preparação.",
   },
   feedback_not_open: {
     category: ErrorCode.Invalid,

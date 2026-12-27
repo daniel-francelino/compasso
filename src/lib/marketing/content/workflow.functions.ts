@@ -5,6 +5,7 @@ import { requireActionServer } from "@/lib/shared/auth/server-guards.server";
 import { ApprovalStage } from "@/lib/shared/enums";
 import { purgePublishedMedia } from "@/lib/shared/media/cleanup.server";
 import { type Result, denied, fail, parseOutput } from "@/lib/shared/server-utils";
+import { automaticDraftProblem } from "@/lib/marketing/content/publish-media.server";
 import {
   approveOnBehalfSchema,
   brandIdSchema,
@@ -81,6 +82,8 @@ export const submitForApproval = createServerFn({ method: "POST" })
     > => {
       const caller = await requireActionServer(Action.Content.Submit);
       if (caller === null) return denied;
+      const publishable = await automaticDraftProblem(caller.supabase, data.id);
+      if (!publishable.ok) return publishable;
       const { data: row, error } = await caller.supabase.rpc("submit_for_approval", {
         p_item: data.id,
         p_due_date: data.dueDate ?? null,
@@ -105,6 +108,8 @@ export const approveOnBehalf = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<Result<{ version: number; stage: ApprovalStage }>> => {
     const caller = await requireActionServer(Action.Approvals.Override);
     if (caller === null) return denied;
+    const publishable = await automaticDraftProblem(caller.supabase, data.id);
+    if (!publishable.ok) return publishable;
     const { data: row, error } = await caller.supabase.rpc("approve_on_behalf", {
       p_item: data.id,
       p_reason: data.reason ?? "",

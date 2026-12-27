@@ -26,6 +26,7 @@ import {
 } from "@/lib/shared/labels";
 import { QueryKey } from "@/lib/shared/query-keys";
 import { unwrapResult } from "@/lib/shared/result-client";
+import { PublicationState } from "@/lib/shared/social/publication-state";
 import { browserTimeZone, instantToLocalInput, todayInZone, toIso } from "@/lib/shared/dates";
 
 const LEGEND = [
@@ -64,13 +65,14 @@ const toEventItem = (event: PortalCalendarEvent, zone: string): GridItem => ({
   platform: null,
   format: null,
   muted: false,
+  publication: null,
 });
 
 const requestZone = (): string => browserTimeZone();
 
 const toItem = (entry: PortalCalendarEntry, zone: string): GridItem => {
   const style = requestStyle(entry.status);
-  const local = instantToLocalInput(entry.plannedAt, zone);
+  const local = instantToLocalInput(entry.publishedAt ?? entry.plannedAt, zone);
   const own =
     entry.plannedTimezone !== zone ? ` · ${entry.plannedTimezone.replaceAll("_", " ")}` : "";
   return {
@@ -87,6 +89,7 @@ const toItem = (entry: PortalCalendarEntry, zone: string): GridItem => {
     platform: entry.platform,
     format: null,
     muted: false,
+    publication: entry.publishedAt === null ? null : PublicationState.Published,
   };
 };
 

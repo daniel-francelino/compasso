@@ -26,7 +26,10 @@ const LAST_DAYS = { [PeriodPreset.Last7]: 7, [PeriodPreset.Last30]: 30, [PeriodP
 
 export const presetRange = (preset: PeriodPreset, today: string): DateRange | null => {
   const yesterday = addDaysToDate(today, -1);
-  if (preset === PeriodPreset.ThisMonth) return { from: startOfMonthDate(today), to: today };
+  if (preset === PeriodPreset.ThisMonth) {
+    const from = startOfMonthDate(today);
+    return { from, to: yesterday < from ? today : yesterday };
+  }
   if (preset === PeriodPreset.LastMonth) {
     const lastDay = addDaysToDate(startOfMonthDate(today), -1);
     return { from: startOfMonthDate(lastDay), to: lastDay };

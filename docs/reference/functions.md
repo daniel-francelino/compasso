@@ -102,7 +102,7 @@ All are `security definer` with a fixed `search_path`; `execute` is revoked from
 | `reopen_content(p_item, p_reason)` (always back to `in_production`) | `reopenContent` | `content.reopen` | `content.reopened`, `approval.superseded` (when a request was pending) | `approval.superseded` | `reason_required`, `transition_not_allowed` |
 | `content_submit_stage(p_item)` | — (used by `submit_for_approval` and `approve_on_behalf`) | — | — | — | — |
 | `brand_approver_ids(p_brand)`, `plan_approval_required()`, `content_plan_signature(p_item)` (internal helpers, not granted to clients) | — | — | — | — | — |
-| `reschedule_channel(p_channel_row, p_planned_at, p_timezone, p_expected_version)` | `rescheduleChannel` | `calendar.manage` + `content.update` | `content_channel.rescheduled` (plus `approval.requested` and `approval.superseded` when it creates a version) | `approval.requested`, `approval.superseded` (only when the content was awaiting approval or approved) | `conflict`, `transition_not_allowed`, `channel_archived`, `approver_required`, `plan_locked`, `invalid_input` |
+| `reschedule_channel(p_channel_row, p_planned_at, p_timezone, p_expected_version)` | `rescheduleChannel` | `calendar.manage` + `content.update` | `content_channel.rescheduled` (plus `approval.requested` and `approval.superseded` when it creates a version) | `approval.requested`, `approval.superseded` (only when a version is created: content awaiting approval or approved **and** another day; same day and only another time keeps the approval) | `conflict`, `transition_not_allowed`, `channel_archived`, `approver_required`, `publish_in_progress`, `invalid_input` |
 | `reschedule_production_deadline(p_item, p_date, p_expected_version)` | `rescheduleProductionDeadline` | `calendar.manage` + `content.update` | `content.updated` | — | `conflict`, `transition_not_allowed`, `invalid_input` |
 | `publish_content(p_item, p_expected_version)` | `publishContent` | `content.publish_manual` | `content.published` | — | `not_approved`, `channels_not_published`, `conflict` |
 | `media_purge_pending()` / `media_purge_confirm(p_ids)` | the cron route `/api/cron/media-cleanup` and `publishContent` (service role, never `authenticated`) | — | — | — | — |
@@ -144,7 +144,7 @@ All: `security definer`, require `has_action('portal.view')` and an active exter
 | `portal_decide_approval(p_request, p_outcome, p_comment)` | `decidePortalApproval` | `approvals.decide`; any approver of the brand (`approver_is_valid`: external member with `can_decide`); the first decision wins | `approval.decided` (with `stage`) | `approval.decided` | `denied`, `request_not_pending`, `revision_superseded`, `comment_required` |
 | `portal_list_comments(p_item)` (each comment also carries `author_id`, migration `20261104110000_portal_comment_author.sql`, so the portal can show the author's photo through `person_avatar_keys`) | `listPortalComments` | link | — | — | `not_found` |
 | `portal_add_comment(p_item, p_body)` | `addPortalComment` | `comments.create_external` | `comment.created` | `comment.created` | `invalid_input` |
-| `portal_list_calendar(p_brand, p_from, p_to)` | `listPortalCalendar` | link to the brand; returns `{ brand_timezone, events, entries }`: `entries` has one entry per channel row of the latest version of each content that has a request that is not cancelled (date, status and title from the snapshot); `events` has the occurrences of the shared events and dates of the brand (title, description, type, day, time and zone, place; never the internal notes); range at most 100 days | — | — | `not_found`, `invalid_input` |
+| `portal_list_calendar(p_brand, p_from, p_to)` | `listPortalCalendar` | link to the brand; returns `{ brand_timezone, events, entries }`: `entries` has one entry per channel row of the latest version of each content that has a request that is not cancelled (title and status from the snapshot; time from `portal_publication_channels`, plus `published_at` and `published_url`); `events` has the occurrences of the shared events and dates of the brand (title, description, type, day, time and zone, place; never the internal notes); range at most 100 days | — | — | `not_found`, `invalid_input` |
 | `portal_feedback_prompt(p_brand)` returns `{ state, period_month, snooze_count }` and never any text | `getPortalFeedbackPrompt` | `feedback.answer` + external link | — | — | `denied`, `not_found` |
 | `portal_feedback_submit(p_brand, p_period, p_answers jsonb)` | `submitPortalFeedback` | `feedback.answer` + external link | `feedback.answered` | `feedback.received` | `denied`, `not_found`, `invalid_input`, `feedback_not_open`, `feedback_already_answered` |
 | `portal_feedback_snooze(p_brand, p_period)` | `snoozePortalFeedback` | same | — | — | `denied`, `not_found`, `feedback_not_open`, `feedback_already_answered` |
@@ -155,7 +155,7 @@ All: `security definer`, require `has_action('portal.view')` and an active exter
 
 | SQL function | Server function | Act. | Notes |
 |---|---|---|---|
-| `list_calendar_entries(p_from, p_to, p_brands uuid[], p_channels uuid[], p_assignee uuid, p_editorial text[], p_publication text[], p_notes text[])` | `listCalendarEntries` | `calendar.view` | range at most 100 days (`invalid_input` otherwise); returns `{ entries, truncated, undated }` (at most 500 entries and 100 undated channel rows; entry kinds in `CalendarEntryKind`, including `idea` and `date` when `p_notes` lists them); implemented in `20261019130020_calendar_notes.sql` |
+| `list_calendar_entries(p_from, p_to, p_brands uuid[], p_channels uuid[], p_assignee uuid, p_editorial text[], p_publication text[], p_notes text[])` | `listCalendarEntries` | `calendar.view` | range at most 100 days (`invalid_input` otherwise); publication entries also carry the publication state fields (`publish_mode`, `auto_publish_state`, `published_via`, `published_url`, `last_error_code`, `connected`, `approved`); returns `{ entries, truncated, undated }` (at most 500 entries and 100 undated channel rows; entry kinds in `CalendarEntryKind`, including `idea` and `date` when `p_notes` lists them); implemented in `20261019130020_calendar_notes.sql` |
 | `reschedule_channel`, `reschedule_production_deadline` | `rescheduleChannel`, `rescheduleProductionDeadline` | `calendar.manage` + `content.update` | see section 4 |
 | `calendar_range_ok(p_from, p_to)`, `content_item_is_ready(p_item)`, `notification_date_text(p_date)` | — | — | internal helpers of the calendar migration (not callable by `authenticated`) |
 | `notify_scan_content()` | cron route `/api/cron/due-notifications` through `generate_due_notifications()` | service role / `pg_cron` | writes `approval.overdue` (to whoever submitted), `content.due_soon`, `content.overdue` (owner and managers of the brand) and `content.publish_due` (one per channel row), idempotent through `dedupe_key`, and resolves the ones that no longer apply |
@@ -173,6 +173,9 @@ All: `security definer`, require `has_action('portal.view')` and an active exter
 |---|---|---|---|---|
 | `media_request_upload(p_scope, p_brand, p_filename, p_size, p_mime, p_idempotency_key, p_asset default null)` (default quota 10240 MB; accepts the MIME types of [../spaces/media-library.md](../spaces/media-library.md) section 7) | `requestUpload` (then signs the PUT URLs) | `media.upload` (+ brand link; `site.view` for the site scope) | — | `upload_too_large`, `upload_type_not_allowed`, `quota_exceeded`, `storage_unavailable` |
 | `media_confirm_upload(p_version, p_checksum, p_width, p_height, p_duration, p_derivative_bytes default 0)` | `confirmUpload` (stat → range read → validates → calls the RPC) | `media.upload` | — | `upload_size_mismatch`, `upload_content_mismatch`, `upload_video_invalid`, `upload_not_received`, `media_not_available` |
+| `media_publish_copy_request(p_version)` (reserves the upload key `publish_key` = `<storage_key>-publish`; answers `ready` when the copy is confirmed) | `requestPublishCopy` (signs the original and the upload of the copy) | `media.upload` + asset scope | — | — | `not_found`, `media_not_available` |
+| `media_publish_copy_confirm(p_version, p_key, p_bytes)` (service role only; `false` when already confirmed; sets `publish_confirmed_at`, adds the bytes to `derivative_bytes`) | `confirmPublishCopy` checks the permission through the request function, then `lockPublishCopy` copies the upload to a new key, validates that object and confirms it | internal | — | — | `not_found`, `media_not_available`, `upload_content_mismatch` |
+| (server only) `signPublishCopies` reads `publish_key` with the caller and signs the confirmed copies for the approval screen | `signPublishCopies` | `media.view` + brand link | — | — | — |
 | `media_update(p_asset jsonb)` | `updateMedia` | `media.update` | — | `conflict` |
 | `media_set_trashed(p_asset, p_trashed)` | `trashMedia` | `media.delete` | — | — | `media_in_use` |
 | `media_delete_permanently(p_asset)` | `deleteMediaPermanently` | `media.delete` | `media.deleted_permanently` | `media_in_use` |
@@ -260,34 +263,40 @@ Specified in [../modules/instagram-publishing.md](../modules/instagram-publishin
 | SQL function | Server function / route | Act. | Audit | Notif. | Errors |
 |---|---|---|---|---|---|
 | `channel_row_set_publish_mode(p_row, p_mode, p_expected_version)` | `setPublishMode` | `content.publish_manual` + brand link | `content_channel.publish_mode_changed` | — | `connection_missing`, `format_not_supported`, `transition_not_allowed`, `conflict`, `invalid_input` |
-| `channel_row_publish_now(p_row, p_expected_version)` | `publishNow` (also the retry of a failed row) | `content.publish_manual` + brand link | `content_channel.publish_requested` | — | `connection_missing`, `transition_not_allowed`, `conflict` |
-| `content_publish_info(p_item)` | `getPublishInfo` | `content.view` + brand link | — | — | `not_found` |
-| `publish_work(p_limit, p_late_hours)` | server route `/api/cron/publish-due` → `runPublishDue` | service | `content_channel.publish_failed` (connection missing or expired, too late) | `content.publish_failed` | — |
+| `channel_row_publish_now(p_row, p_expected_version)` | `publishNow` (also the retry of a failed row) | `content.publish_manual` + brand link | `content_channel.publish_requested` | — | `not_approved`, `publish_version_mismatch`, `connection_missing`, `transition_not_allowed`, `conflict` |
+| `content_publish_info(p_item)` (rows include `planned_at`, `planned_timezone`, `has_connection`) | `getPublishInfo` | `content.view` + brand link | — | — | `not_found` |
+| `content_publish_day(p_item, p_fallback)` | helper of the `publish_date` triggers | internal | — | — | — |
+| `portal_publication_channels(p_item, p_revision)` | helper of `portal_request_row` and `portal_list_calendar`: the snapshot rows with the current time (same day only) and the published time and link | internal | — | — | — |
+| `publish_work(p_limit, p_late_hours)` | server route `/api/cron/publish-due` → `runPublishDue` | service | `content_channel.publish_failed` (connection missing or expired, row not in the approved version, too late, open attempt without approval) | `content.publish_failed` | — |
+| `publish_attempt_yield(p_attempt)` (ends the lease of an open attempt) | `runPublishDue` | service | — | — | — |
 | `publish_attempt_set(p_attempt, p_status, p_container, p_error, p_provider)` | `runPublishDue` | service | — | — | `invalid_input`, `not_found` |
+| `publish_attempt_children(p_attempt, p_children)` (2 to 20 items; only a claimed attempt without a carousel container) | `runPublishDue` (carousel with a video) | service | — | — | `invalid_input`, `not_found` |
 | `publish_row_complete(p_attempt, p_media_id, p_permalink)` | `runPublishDue` | service | `content_channel.published_auto` | `content.published_auto` | `not_found` |
 | `publish_row_failed(p_attempt, p_code, p_provider, p_uncertain)` | `runPublishDue` | service | `content_channel.publish_failed` | `content.publish_failed` | `not_found` |
-| `publish_row_release(p_attempt, p_code)` | `runPublishDue` | service | — | — | `not_found` |
-| `publish_payload(p_row, p_attempt)`, `publish_notify_failed(p_row)` | — | internal | — | — | — |
-| trigger `content_channels_guard` | — | — | — | — | `publish_in_progress` (a row being published cannot be rescheduled, cancelled or have its mode changed) |
+| `publish_row_release(p_attempt, p_code)` | `runPublishDue` (daily limit; rows not started within the time budget, with an empty code) | service | — | — | `not_found` |
+| trigger `content_channels_keep_attempted` | — | — | — | — | `publish_in_progress` (a deleted row with attempts is cancelled instead) |
+| `publish_payload(p_row, p_attempt)`, `publish_notify_failed(p_row)`, `publish_row_matches_approval(p_row)` | — | internal | — | — | — |
+| trigger `content_channels_guard` | — | — | — | — | `publish_in_progress` (a row being published cannot be rescheduled, cancelled or have its mode changed; any change of the planned time also clears the pending retry; a `publish_uncertain` or `publish_stuck` failure survives every change except publish now or retry) |
+| trigger `content_items_publish_guard` | — | — | — | — | `publish_in_progress` (the approval cannot be removed while a row is being published; otherwise it clears retry and failure of the rows) |
 | `dashboard_publication_pending(p_brands)` (updated) | `getPublicationPending` | `content.publish_manual` | — | — | `denied` |
 
 ### Metrics and reports
 
 | SQL function | Server function | Act. | Audit | Notif. | Errors |
 |---|---|---|---|---|---|
-| `metrics_overview`, `metrics_top_posts`, `metrics_breakdown`, `metrics_audience`, `metrics_plan_summary`, `metric_marks_list` | `getMetricsAnalysis` | `metrics.view` + brand link | — | — | `invalid_input`, `not_found` |
+| `metrics_overview`, `metrics_top_posts` (`p_app_only` default false; rows carry `measuring` and `typical`), `metrics_breakdown`, `metrics_audience`, `metrics_plan_summary`, `metric_marks_list` | `getMetricsAnalysis` | `metrics.view` + brand link | — | — | `invalid_input`, `not_found` |
 | `metric_mark_save(p_mark jsonb)` | `saveMetricMark` | `metrics.report` | `metric_mark.created`, `metric_mark.updated` | — | `invalid_input`, `conflict`, `not_found` |
 | `metric_mark_delete(p_mark)` | `deleteMetricMark` | `metrics.report` | `metric_mark.deleted` | — | `not_found` |
 | `metrics_report_list(p_brand)`, `metrics_report_get(p_report)` | `listMetricReports`, `getMetricReport` | `metrics.view` + brand link | — | — | `not_found` |
-| `metrics_report_save(p_report jsonb)` | `saveMetricReport` | `metrics.report` | — | — | `report_period_invalid`, `report_already_published`, `conflict`, `invalid_input` |
+| `metrics_report_save(p_report jsonb)` (next steps up to 3; `sentences` null or summary plus up to 3 improved and 3 dropped) | `saveMetricReport` | `metrics.report` | — | — | `report_period_invalid`, `report_already_published`, `conflict`, `invalid_input` |
 | `metrics_report_new_version(p_report)` | `newMetricReportVersion` | `metrics.report` | — | — | `transition_not_allowed` |
 | `metrics_report_delete(p_report)` | `deleteMetricReport` | `metrics.report` | — | — | `report_already_published` |
 | `metrics_report_publish(p_report, p_expected_version, p_snapshot jsonb)` | `publishMetricReport` (builds the snapshot on the server) | `metrics.report` | `metrics_report.published` | `metrics.report_published` | `report_empty`, `report_already_published`, `conflict`, `invalid_input` |
 | `metrics_report_withdraw(p_report)` | `withdrawMetricReport` | `metrics.report` | `metrics_report.withdrawn` | — | `transition_not_allowed` |
 | `dashboard_metrics_report_due(p_brands)` | `getReportsDue` | `metrics.report` | — | — | `denied` |
 | `portal_metrics_report_list(p_brand)`, `portal_metrics_report_get(p_report)` | `portalListMetricReports`, `portalGetMetricReport` | `metrics.portal_view` + portal member | — | — | `denied`, `not_found` |
-| `metrics_collect_targets()`, `metrics_store_daily`, `metrics_store_audience`, `metrics_store_media`, `metrics_media_due`, `metrics_store_post`, `metrics_collection_attempted(p_channel)` (records the attempt before collecting), `metrics_collection_done` | `runCollectMetrics` | service | — | — | `invalid_input`, `not_found` |
-| `metrics_snapshot_for_portal(p_snapshot, p_blocks)` | — | internal | — | — | — |
+| `metrics_collect_targets()`, `metrics_store_daily`, `metrics_store_audience`, `metrics_store_media`, `metrics_media_due` (posts of the last 90 days missing the measurement of their current age), `metrics_store_post`, `metrics_collection_attempted(p_channel)` (claims the channel: true at most once every 10 minutes), `metrics_collection_note(p_channel, p_error)` (records or clears the last problem), `metrics_collection_done` | `runCollectMetrics` | service | — | — | `invalid_input`, `not_found` |
+| `metrics_snapshot_for_portal(p_snapshot, p_blocks)` (overview limited to the chosen blocks), `metrics_pick_keys`, `metrics_sentences_valid` | — | internal | — | — | — |
 | `metrics_assert_read`, `metrics_totals`, `metrics_report_json`; triggers `metric_reports_guard`, `metric_reports_no_delete` | — | internal | — | — | `report_already_published` |
 | — | `testChannelConnection` (checks the brand link with the caller's client, then `probeConnection` in `lib/shared/jobs/connection-test.server.ts` reads the stored token with the service role) | `channels.connect` | — | — | `not_found` |
 | — | server route `/api/cron/publish-due` | `CRON_SECRET` | runs the publishing, token expiry and metrics collection jobs | — | — |
@@ -309,3 +318,5 @@ The client side (`portal_feedback_*`) is in section 5. Manager side:
 3. Public (`anon`) functions are exactly: `site_published_page`, `site_published_settings`, `site_published_sitemap`, `site_contact_submit`. Everything else revokes `anon`.
 4. Portal functions are exactly the `portal_*` set of section 5, plus `portal_metrics_report_list` and `portal_metrics_report_get` (section 9b). External roles call nothing else.
 5. New function → new row here with action, audit, notification and errors; mirror in `check:consistency` where applicable.
+
+Zones and copies (`20261231110000`, `20261231130000`): `reschedule_channel` and `publish_row_matches_approval` compare local days in the zone of the approved snapshot; `publish_payload` sends a JPEG copy only when it was confirmed before the approved version, and `portal_media_urls` previews that copy.

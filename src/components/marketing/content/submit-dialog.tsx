@@ -17,13 +17,17 @@ import { FormInputDate } from "lost-ui/forms/form-input-date";
 import { FormTextarea } from "lost-ui/forms/form-textarea";
 import { rules } from "lost-ui/forms/rules";
 import { Alert, AlertDescription } from "lost-ui/ui/alert";
+import { InstagramChecks } from "@/components/marketing/content/instagram-checks";
 import { InfoTip } from "@/components/shared/admin/info-tip";
 import { Button } from "@/components/shared/ui/button";
+import { useInstagramReadiness } from "@/hooks/marketing/use-instagram-readiness";
 import { useFormSubmit } from "@/hooks/shared/use-form-submit";
+import { instagramTargets } from "@/lib/marketing/content/instagram-targets";
+import { getPublishInfo } from "@/lib/marketing/content/publishing.functions";
 import type { ContentDetail } from "@/lib/marketing/content/types";
 import { listApproverOptions, submitForApproval } from "@/lib/marketing/content/workflow.functions";
 import { mediaProblem, submitStageOf } from "@/lib/shared/editorial/editorial";
-import { ApprovalStage } from "@/lib/shared/enums";
+import { ApprovalStage, PublicationStatus, PublishMode } from "@/lib/shared/enums";
 import { QueryKey } from "@/lib/shared/query-keys";
 import { unwrapResult } from "@/lib/shared/result-client";
 import {
@@ -41,7 +45,7 @@ const futureDates = (content: ContentDetail): Check => ({
     (channel) => channel.plannedAt === null || isInFuture(channel.plannedAt),
   ),
   warning: true,
-  text: "As datas previstas estão no futuro",
+  text: "O horário de “Quando publicar” está no futuro",
 });
 
 const planChecks = (content: ContentDetail, dirty: boolean): Check[] => [
@@ -49,7 +53,7 @@ const planChecks = (content: ContentDetail, dirty: boolean): Check[] => [
   { ok: content.channels.length > 0, text: "Há ao menos um canal" },
   {
     ok: content.channels.some((channel) => channel.plannedAt !== null),
-    text: "Ao menos um canal tem data e horário",
+    text: "“Quando publicar” está definido",
   },
   {
     ok: content.planMedia.every((file) => file.available),
@@ -134,7 +138,38 @@ export function SubmitDialog({
   const effectiveDue = dueDate ?? addDaysToDate(today, options.data?.defaultDeadlineDays ?? 3);
   const checks =
     stage === ApprovalStage.Plan ? planChecks(content, dirty) : artChecks(content, dirty);
-  const blocked = checks.some((check) => !check.ok && check.warning !== true);
+  const publishInfo = useQuery({
+    queryKey: QueryKey.Content.publishInfo(content.id),
+    queryFn: async () => unwrapResult(await getPublishInfo({ data: { itemId: content.id } })).rows,
+    enabled: open,
+  });
+  const art = stage === ApprovalStage.Art;
+  const targets = instagramTargets(
+    content.channels
+      .filter((channel) => channel.publicationStatus !== PublicationStatus.PublishedManually)
+      .map((channel) => ({
+        key: channel.id,
+        platform: channel.platform,
+        label: channel.profileName,
+        format: channel.format,
+        caption: channel.caption,
+        automatic:
+          publishInfo.data?.find((row) => row.rowId === channel.id)?.mode === PublishMode.Automatic,
+      })),
+    content.caption,
+  );
+  const readiness = useInstagramReadiness(
+    art ? targets : [],
+    art ? content.media.map((file) => file.mediaVersionId) : [],
+  );
+  const refused = readiness.problems.some((problem) => problem.automatic);
+  const verifying = targets.some((target) => target.automatic) && readiness.checking;
+  const blocked =
+    refused ||
+    readiness.preparing ||
+    readiness.needsPreparation ||
+    verifying ||
+    checks.some((check) => !check.ok && check.warning !== true);
   const approvers = options.data?.approvers ?? [];
 
   const dueValue = parseDateValue(effectiveDue) ?? null;
@@ -215,6 +250,12 @@ export function SubmitDialog({
             );
           })}
         </ul>
+        <InstagramChecks readiness={readiness} />
+        {refused ? (
+          <p className="text-sm font-medium" role="alert">
+            Há publicação automática que o Instagram vai recusar. Corrija para enviar.
+          </p>
+        ) : null}
         {options.isSuccess && approvers.length === 0 ? (
           <p role="status" className="rounded-md border border-border bg-muted p-3 text-sm">
             Ninguém desta marca pode aprovar ainda.{" "}

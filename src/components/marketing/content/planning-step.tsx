@@ -1,14 +1,16 @@
-import { Building2, Layers, Radio, UserRound } from "lucide-react";
+import { Building2, CalendarDays, Layers, Radio, UserRound } from "lucide-react";
 import { ChannelPicker } from "@/components/marketing/content/channel-picker";
 import { ContentAssigneeField } from "@/components/marketing/content/content-assignee-field";
 import { ContentTitleField } from "@/components/marketing/content/content-title-field";
 import { PlanningFormats } from "@/components/marketing/content/planning-formats";
-import { PlanBody, PlanDateRow, PlanTypesRow } from "@/components/marketing/content/plan-section";
+import { PlanBody, PlanTypesRow } from "@/components/marketing/content/plan-section";
 import { useRouterState } from "@tanstack/react-router";
 import { brandIdOfPath } from "@/lib/shared/brands/brand-navigation";
 import { BrandSelect } from "@/components/shared/admin/brand-select";
 import { PropertyRow, propertyControlClass } from "@/components/shared/admin/property-row";
+import { WhenToPublishField } from "@/components/marketing/content/when-to-publish-field";
 import type { ContentDraft } from "@/hooks/marketing/use-content-draft";
+import type { WhenToPublish } from "@/hooks/marketing/use-when-to-publish";
 import type { ChannelRow } from "@/lib/marketing/channels/channels.functions";
 import type { BrandOption } from "@/lib/shared/brands/brand-options.functions";
 import type { ContentTypeRow } from "@/lib/shared/content-types/content-types.functions";
@@ -27,7 +29,7 @@ export function PlanningStep({
   saving,
   errors,
   typeOptions,
-  onPublishDateChange,
+  schedule,
   onToggleChannel,
 }: {
   draft: ContentDraft;
@@ -43,7 +45,7 @@ export function PlanningStep({
   saving: boolean;
   errors: Record<string, string>;
   typeOptions: ContentTypeRow[];
-  onPublishDateChange: (day: string | null) => void;
+  schedule: WhenToPublish;
   onToggleChannel: (channelId: string) => void;
 }) {
   const { values, set } = draft;
@@ -87,12 +89,6 @@ export function PlanningStep({
               error={errors["assigneeId"]}
             />
           </PropertyRow>
-          <PlanDateRow
-            draft={draft}
-            disabled={planDisabled}
-            onPublishDateChange={onPublishDateChange}
-            error={errors["publishDate"]}
-          />
         </div>
         <PlanTypesRow
           draft={draft}
@@ -114,11 +110,33 @@ export function PlanningStep({
             />
           </div>
         </PropertyRow>
+        <PropertyRow
+          icon={CalendarDays}
+          label="Quando publicar"
+          tip={{
+            label: "Sobre quando publicar",
+            content:
+              "É a única data do conteúdo: vale para o calendário, a lista, o portal e a publicação automática. Cada canal pode ter o seu horário.",
+          }}
+        >
+          <div className="py-1">
+            <WhenToPublishField
+              idPrefix="planning-when"
+              draft={draft}
+              schedule={schedule}
+              channels={channels}
+              disabled={planDisabled}
+              errors={errors}
+              showChannelTimes
+            />
+          </div>
+        </PropertyRow>
         {values.rows.length > 0 ? (
           <PropertyRow icon={Layers} label="Formatos">
             <div className="py-1">
               <PlanningFormats
                 draft={draft}
+                schedule={schedule}
                 channels={channels}
                 disabled={!editable}
                 errors={errors}

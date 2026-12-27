@@ -13,6 +13,7 @@ import {
 import type { StatusTone } from "@/components/shared/admin/status-tones";
 import { editorialStyle } from "@/components/shared/content/status-styles";
 import { entryDay, entryTime } from "@/lib/shared/calendar/entries";
+import { entryPublication } from "@/lib/shared/calendar/publication";
 import type { GridItem } from "@/lib/shared/calendar/grid-item";
 import type { CalendarEntry } from "@/lib/shared/calendar/types";
 import { CalendarEntryKind, CalendarEventType } from "@/lib/shared/enums";
@@ -105,5 +106,6 @@ export const toGridItem = (
     platform: entry.platform,
     format: entry.format,
     muted: isNote(entry) && entry.convertedItemId !== null,
+    publication: entryPublication(entry)?.state ?? null,
   };
 };

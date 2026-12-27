@@ -54,6 +54,7 @@ const entry = (patch: Partial<CalendarEntry> = {}): CalendarEntry => ({
   itemVersion: 1,
   assigneeName: null,
   channelArchived: false,
+  publication: null,
   ...patch,
 });
 

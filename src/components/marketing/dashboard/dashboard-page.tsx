@@ -155,7 +155,7 @@ function PublicationReminderBlock({ brandId }: { brandId: string | undefined }) 
           compact
           icon={CircleCheck}
           title="Nada a marcar"
-          description="Nenhum conteúdo aprovado passou da data de publicação."
+          description="Nenhum conteúdo aprovado passou do horário de publicar."
         />
       ) : (
         <ul className="space-y-2">

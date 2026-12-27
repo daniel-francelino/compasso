@@ -58,6 +58,8 @@ const toRequest = (row: PortalRequestRow): PortalRequest => ({
     format: channel.format,
     caption: channel.caption?.text ?? null,
     plannedAt: channel.planned_at ?? null,
+    publishedAt: channel.published_at ?? null,
+    publishedUrl: channel.published_url ?? null,
     plannedTimezone: channel.planned_timezone ?? null,
   })),
   media: row.media.map((item) => ({

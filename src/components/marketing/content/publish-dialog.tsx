@@ -90,7 +90,7 @@ export function PublishDialog({
       <Form id="publish-form" className="space-y-4" onSubmit={handleSubmit}>
         <DateTimeField
           id="publish-at"
-          label="Data da publicação"
+          label="Publicado em"
           value={publishedAt}
           timeZone={brandTimezone}
           onValueChange={setPublishedAt}

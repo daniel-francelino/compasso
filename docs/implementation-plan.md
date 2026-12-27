@@ -137,6 +137,7 @@ Pending decision before T-02: O6 (policy `requirePlanApproval`) and O8 (what the
 | I-06 | Channel connection panel, OAuth return page, publish mode and retry per channel row, dashboard blocks | instagram-publishing | acceptance criteria | done in code (2026-10-26), not seen in a browser |
 | I-07 | Metrics: server functions, highlights and period logic (Vitest), chart tokens, charts, analysis screen, marks | metrics | acceptance criteria | done in code (2026-10-26), not seen in a browser |
 | I-08 | Reports: builder, preview, publish with frozen snapshot, list, correction, portal pages, print to PDF | metrics | acceptance criteria | done in code (2026-10-26), not seen in a browser |
+| I-10 | Audit batches B12 and B13 ([audits/scheduling-and-insights.md](audits/scheduling-and-insights.md) section 10): manager analysis screen, editable report and client view | metrics | IN-1, IN-6, IN-8, IN-9, IN-10 | done in code (2026-12-27), not seen in a browser |
 | I-09 | Run against the real services (Meta app, review, scheduler, browser pass at 360 px) | pending-external-setup I1–I10 | the acceptance criteria of both modules | open |
 
 ## Phase F — Client feedback (monthly survey)
@@ -175,6 +176,25 @@ Pending decision before T-02: O6 (policy `requirePlanApproval`) and O8 (what the
 | P6-03 | Performance (Lighthouse LCP < 2.5 s on the public site) and accessibility (`axe`) | scores recorded | todo |
 | P6-04 | Real data setup, retention policies, LGPD register | policies applied | todo |
 | P6-05 | Final consistency pass: registries ↔ code ↔ docs; all "Implementation status" sections honest | `/check-standards` clean | todo |
+
+## Instagram scheduling and publishing (audit section 10)
+
+Source: [audits/scheduling-and-insights.md](audits/scheduling-and-insights.md) sections 10 and 11.
+
+| ID | Task | Done when | Status |
+|---|---|---|---|
+| B01 | Publish only what was approved | SA-4, SA-5 | done (2026-12-27), migration not applied, not checked against Meta |
+| B02 | Safe row removal, claims, retries | SA-7 (no second post after a crash) | done (2026-12-27), tested with a faked adapter only |
+| B03 | Publication states and failure messages in the editor | SA-8, SA-10 | done (2026-12-27), not checked in a browser |
+| B05 (audit section 6) | JPEG copy for PNG, WebP and JPEG above 8 MB (decision O3) | a PNG original publishes | done (2026-12-27), never run in a browser or against Meta |
+| B04 | Every format schedulable and publishability before approval (decision O2) | SA-9 | done (2026-12-27), never run in a browser or against Meta |
+| B05 | Call of the owner's API every minute, safe with overlapping ticks (decision O1) | SA-7 | code and documentation done (2026-12-27), the caller is pending item I5, migration not applied |
+| B06 | Correct numbers and portal label | IN-2, IN-5 | done (2026-12-27), not checked in a browser |
+| B07 | Comparison and sentence rules | IN-3, IN-4 | done (2026-12-27), not checked in a browser |
+| B08 | Complete daily collection for every channel | IN-7 | done (2026-12-27), never run against Meta |
+| B09 | Publication date derived from the channel rows, with backfill | SA-2, SA-3 | done (2026-12-27) on PGlite, migration not applied |
+| B10 | One "Quando publicar" and time-only reschedule | SA-1, SA-2, SA-3 | done (2026-12-27), not checked in a browser |
+| B11 | Publication state in calendar, approval and portal | SA-6 | done (2026-12-27), not checked in a browser |
 
 ## Rules for this plan
 

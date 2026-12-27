@@ -3,6 +3,14 @@ import type { BrowserStorage, BrowserUploadResult } from "@/lib/shared/storage/t
 const STALL_TIMEOUT_MS = 90_000;
 
 export const browserStorage = (): BrowserStorage => ({
+  async download(url) {
+    try {
+      const response = await fetch(url);
+      return response.ok ? await response.blob() : null;
+    } catch {
+      return null;
+    }
+  },
   upload(target, body, contentType, onProgress) {
     return new Promise<BrowserUploadResult>((resolve) => {
       const request = new XMLHttpRequest();

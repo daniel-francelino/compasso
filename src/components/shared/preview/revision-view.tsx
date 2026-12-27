@@ -28,8 +28,42 @@ export type RevisionViewChannel = {
   format: ContentFormat;
   caption: string | null;
   plannedAt: string | null;
+  publishedAt?: string | null | undefined;
+  publishedUrl?: string | null | undefined;
   plannedTimezone: string | null;
 };
+
+function ScheduleLine({ channel }: { channel: RevisionViewChannel }) {
+  const zone = channel.plannedTimezone;
+  const instant = channel.publishedAt ?? channel.plannedAt;
+  if (instant === null || zone === null) {
+    return (
+      <p className="flex items-center gap-2 text-sm">
+        <CalendarClock className="size-4 text-muted-foreground" aria-hidden="true" />
+        Sem data definida
+      </p>
+    );
+  }
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm">
+      <CalendarClock className="size-4 text-muted-foreground" aria-hidden="true" />
+      <span className="inline-flex items-center gap-1.5">
+        {channel.publishedAt ? "Publicado em" : "Publicação:"} {formatInZone(instant, zone)}
+        <InfoTip label={`Fuso horário: ${zone}`}>Fuso horário: {zone}</InfoTip>
+      </span>
+      {channel.publishedUrl ? (
+        <a
+          href={channel.publishedUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline"
+        >
+          Ver no Instagram
+        </a>
+      ) : null}
+    </p>
+  );
+}
 
 export function RevisionView({
   title,
@@ -97,21 +131,7 @@ export function RevisionView({
               </p>
             ) : null}
           </div>
-          {current ? (
-            <p className="flex items-center gap-2 text-sm">
-              <CalendarClock className="size-4 text-muted-foreground" aria-hidden="true" />
-              {current.plannedAt !== null && current.plannedTimezone !== null ? (
-                <span className="inline-flex items-center gap-1.5">
-                  Prevista para {formatInZone(current.plannedAt, current.plannedTimezone)}
-                  <InfoTip label={`Fuso horário: ${current.plannedTimezone}`}>
-                    Fuso horário: {current.plannedTimezone}
-                  </InfoTip>
-                </span>
-              ) : (
-                "Sem data prevista"
-              )}
-            </p>
-          ) : null}
+          {current ? <ScheduleLine channel={current} /> : null}
           <SectionCard title="Legenda completa" padding="sm">
             {text === "" ? (
               <p className="text-sm text-muted-foreground">-</p>

@@ -131,7 +131,7 @@ Route: `/admin/marketing/approvals/$requestId` (the request detail). **The team-
 
 - The approval deadline is a local date of the brand. A request is **overdue** when the deadline passed and the status is `pending`.
 - The scheduled scanner creates `approval.overdue` for the sender and the approver (next day, then every 2 days until resolved) and marks the request visually; nothing changes automatically in the status.
-- If the planned publication date passes while the request is pending, the content shows a "Data prevista ultrapassada — replanejar" warning.
+- If the day of "Quando publicar" passes while the request is pending, the content shows a "Horário de publicar ultrapassado — replanejar" warning.
 
 ## Data model
 

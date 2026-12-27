@@ -1,4 +1,9 @@
 import {
+  XCircle,
+  Loader2,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
   Ban,
   CalendarClock,
   CalendarX,
@@ -13,6 +18,7 @@ import {
 } from "lucide-react";
 import type { StatusTone } from "@/components/shared/admin/status-tones";
 import { ApprovalRequestStatus, EditorialStatus, PublicationStatus } from "@/lib/shared/enums";
+import { PublicationState } from "@/lib/shared/social/publication-state";
 
 export type Style = { tone: StatusTone; icon: LucideIcon };
 
@@ -46,3 +52,14 @@ export const editorialStyle = (status: EditorialStatus): Style => editorialStyle
 export const publicationStyle = (status: PublicationStatus): Style => publicationStyles[status];
 
 export const requestStyle = (status: ApprovalRequestStatus): Style => requestStyles[status];
+
+export const publicationStateStyles: Record<PublicationState, Style> = {
+  [PublicationState.AwaitingApproval]: { tone: "draft", icon: Clock },
+  [PublicationState.Waiting]: { tone: "draft", icon: Send },
+  [PublicationState.Publishing]: { tone: "info", icon: Loader2 },
+  [PublicationState.Published]: { tone: "success", icon: CheckCircle2 },
+  [PublicationState.PublishedManually]: { tone: "success", icon: CheckCircle2 },
+  [PublicationState.Failed]: { tone: "negative", icon: AlertTriangle },
+  [PublicationState.NeedsAttention]: { tone: "negative", icon: AlertTriangle },
+  [PublicationState.Cancelled]: { tone: "draft", icon: XCircle },
+};

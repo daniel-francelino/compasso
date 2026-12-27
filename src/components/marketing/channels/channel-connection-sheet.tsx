@@ -21,6 +21,7 @@ import {
   startInstagramConnection,
   testChannelConnection,
 } from "@/lib/marketing/channels/connection.functions";
+import { collectionProblemText } from "@/lib/marketing/channels/connection-schemas";
 import { dbErrorMessage } from "@/lib/shared/auth/errors";
 import { ConnectionStatus } from "@/lib/shared/enums";
 import { formatDateTime, formatNumber } from "@/lib/shared/format";
@@ -67,15 +68,15 @@ export function ChannelConnectionSheet({
       invalidate,
     });
 
-  const toggle = (patch: { autoPublishDefault?: boolean; collectMetrics?: boolean }) => {
+  const toggleCollection = (collectMetrics: boolean) => {
     if (connection === undefined) return;
     void run(
       () =>
         saveConnectionSettings({
           data: {
             channelId: channel.id,
-            autoPublishDefault: patch.autoPublishDefault ?? connection.autoPublishDefault,
-            collectMetrics: patch.collectMetrics ?? connection.collectMetrics,
+            autoPublishDefault: connection.autoPublishDefault,
+            collectMetrics,
             expectedVersion: connection.version,
           },
         }),
@@ -200,21 +201,6 @@ export function ChannelConnectionSheet({
                 </h3>
                 <div className="flex items-start justify-between gap-4">
                   <div className="space-y-0.5">
-                    <Label htmlFor="auto-publish-default">Publicar automaticamente</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Novos conteúdos deste canal já nascem para publicar sozinhos no horário
-                      planejado, depois de aprovados.
-                    </p>
-                  </div>
-                  <Switch
-                    id="auto-publish-default"
-                    checked={connection.autoPublishDefault}
-                    disabled={!canConnect || busy}
-                    onCheckedChange={(checked) => toggle({ autoPublishDefault: checked })}
-                  />
-                </div>
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-0.5">
                     <Label htmlFor="collect-metrics">Coletar métricas</Label>
                     <p className="text-sm text-muted-foreground">
                       Guarda o histórico de seguidores, alcance e resultados dos posts para os
@@ -223,12 +209,17 @@ export function ChannelConnectionSheet({
                         ? ` Última coleta: ${formatDateTime(connection.lastMetricsAt)}.`
                         : " Ainda não houve coleta."}
                     </p>
+                    {collectionProblemText(connection.lastMetricsError) ? (
+                      <p className="text-sm text-foreground" role="status">
+                        {collectionProblemText(connection.lastMetricsError)}
+                      </p>
+                    ) : null}
                   </div>
                   <Switch
                     id="collect-metrics"
                     checked={connection.collectMetrics}
                     disabled={!canConnect || busy}
-                    onCheckedChange={(checked) => toggle({ collectMetrics: checked })}
+                    onCheckedChange={toggleCollection}
                   />
                 </div>
               </section>

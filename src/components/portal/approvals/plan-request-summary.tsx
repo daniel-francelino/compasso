@@ -44,9 +44,22 @@ export function PlanRequestSummary({
                 <FormatIcon format={channel.format as ContentFormat} />
                 {contentFormatLabels[channel.format as ContentFormat]}
               </span>
-              <span className="flex items-center gap-1.5 text-muted-foreground">
+              <span className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
                 <CalendarClock className="size-4" aria-hidden="true" />
                 {channel.plannedAt ? formatInZone(channel.plannedAt, zone) : "Sem data definida"}
+                {channel.publishedAt ? (
+                  <span>Publicado em {formatInZone(channel.publishedAt, zone)}</span>
+                ) : null}
+                {channel.publishedUrl ? (
+                  <a
+                    href={channel.publishedUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline"
+                  >
+                    Ver no Instagram
+                  </a>
+                ) : null}
               </span>
             </li>
           );

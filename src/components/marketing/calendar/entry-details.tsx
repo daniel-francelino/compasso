@@ -15,6 +15,8 @@ import { WhyDisabled } from "@/components/shared/admin/why-disabled";
 import { InfoTip } from "@/components/shared/admin/info-tip";
 import { entrySubtitle } from "@/components/shared/calendar/entry-items";
 import { PlatformIcon } from "@/components/shared/preview/platform-icon";
+import { PublicationBadge } from "@/components/shared/content/publication-badge";
+import { entryPublication } from "@/lib/shared/calendar/publication";
 import { EditorialStatusBadge } from "@/components/shared/content/status-badges";
 import { Button } from "@/components/shared/ui/button";
 import {
@@ -39,6 +41,11 @@ import {
   contentFormatLabels,
   platformLabels,
 } from "@/lib/shared/labels";
+
+const whenLabels: Partial<Record<CalendarEntryKind, string>> = {
+  [CalendarEntryKind.Publication]: "Quando publicar",
+  [CalendarEntryKind.Published]: "Publicado em",
+};
 
 export function EntryDetails({
   entry,
@@ -74,6 +81,7 @@ export function EntryDetails({
           : "—";
   const isNote =
     entry.kind === CalendarEntryKind.Idea || entry.kind === CalendarEntryKind.Date || isEvent;
+  const publication = entryPublication(entry);
   const content = useQuery({
     queryKey: QueryKey.Content.item(entry.itemId ?? ""),
     queryFn: async () =>
@@ -121,7 +129,7 @@ export function EntryDetails({
         ) : null}
         <dl className="grid gap-2 text-sm">
           <div className="flex flex-wrap items-center gap-2">
-            <dt className="text-muted-foreground">Quando</dt>
+            <dt className="text-muted-foreground">{whenLabels[entry.kind] ?? "Quando"}</dt>
             <dd className="inline-flex items-center gap-1.5 font-medium">
               {when}
               {entry.at !== null ? (
@@ -129,6 +137,25 @@ export function EntryDetails({
               ) : null}
             </dd>
           </div>
+          {publication ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <dt className="text-muted-foreground">Publicação</dt>
+              <dd className="flex flex-wrap items-center gap-2">
+                <PublicationBadge state={publication.state} />
+                {publication.message ? <span>{publication.message}</span> : null}
+                {entry.publication?.publishedUrl ? (
+                  <a
+                    href={entry.publication.publishedUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline"
+                  >
+                    Ver no Instagram
+                  </a>
+                ) : null}
+              </dd>
+            </div>
+          ) : null}
           {isEvent && entry.eventType !== null ? (
             <div className="flex flex-wrap items-center gap-2">
               <dt className="text-muted-foreground">Tipo</dt>
@@ -270,7 +297,7 @@ export function EntryDetails({
             <WhyDisabled reason={changeBlockedReason}>
               <Button type="button" disabled={changeBlockedReason !== null} onClick={onChangeDate}>
                 <CalendarClock aria-hidden="true" />
-                Alterar data…
+                {publication ? "Alterar quando publicar…" : "Alterar data…"}
               </Button>
             </WhyDisabled>
           ) : null}

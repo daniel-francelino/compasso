@@ -29,6 +29,8 @@ const channel = (overrides: Partial<PortalChannel> = {}): PortalChannel => ({
   caption: null,
   plannedAt: null,
   plannedTimezone: null,
+  publishedAt: null,
+  publishedUrl: null,
   ...overrides,
 });
 

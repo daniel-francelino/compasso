@@ -47,7 +47,6 @@ export function PortalReportPage({ brandId, reportId }: { brandId: string; repor
         nextSteps={report.nextSteps}
         blocks={report.blocks}
         snapshot={report.snapshot}
-        linkContent={false}
       />
     </div>
   );

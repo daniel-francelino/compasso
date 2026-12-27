@@ -123,7 +123,7 @@ export const dashboardReasonLabels: Record<DashboardReason, string> = {
   [DashboardReason.ApprovalOverdue]: "Aprovação atrasada",
   [DashboardReason.ChangesRequested]: "Alterações solicitadas",
   [DashboardReason.ProductionOverdue]: "Prazo de produção vencido",
-  [DashboardReason.PlannedDatePassed]: "Data prevista ultrapassada",
+  [DashboardReason.PlannedDatePassed]: "Horário de publicar ultrapassado",
   [DashboardReason.ApproverWithoutAccess]: "Ninguém pode aprovar",
 };
 

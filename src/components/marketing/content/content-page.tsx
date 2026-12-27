@@ -32,6 +32,7 @@ import {
 import { ContentBoard } from "@/components/marketing/content/content-board";
 import { ContentPeriodFilter } from "@/components/marketing/content/content-period-filter";
 import { ChannelLogos } from "@/components/marketing/content/channel-logos";
+import { PublishTime } from "@/components/marketing/content/publish-time-cell";
 import { ContentTypeChip } from "@/components/shared/content/content-type-chip";
 import { EditorialStatusBadge } from "@/components/shared/content/status-badges";
 import { FormatCells, OwnerCell } from "@/components/marketing/content/content-list-cells";
@@ -53,7 +54,6 @@ import { can } from "@/lib/shared/auth/permissions";
 import { useAuth } from "@/lib/shared/auth/use-auth";
 import { listContentTypes } from "@/lib/shared/content-types/content-types.functions";
 import { type ContentFormat, EditorialStatus, PublicationStatus } from "@/lib/shared/enums";
-import { formatDateOnly } from "@/lib/shared/format";
 import {
   editorialStatusLabels,
   platformLabels,
@@ -158,7 +158,7 @@ export function ContentPage({ brandId }: { brandId: string }) {
   const duplicate = async (id: string) => {
     const result = await run(() => duplicateContentItem({ data: { id } }), {
       invalidate,
-      success: "Conteúdo duplicado. Ajuste o nome e as datas.",
+      success: "Conteúdo duplicado. Ajuste o nome e escolha quando publicar.",
     });
     if (!result.ok) return;
     void navigate({ to: "/admin/marketing/content/$itemId", params: { itemId: result.id } });
@@ -167,9 +167,11 @@ export function ContentPage({ brandId }: { brandId: string }) {
   const columns: DataTableColumn<ContentItemRow>[] = [
     {
       id: "date",
-      header: "Data",
+      header: "Quando publicar",
       sortable: true,
-      cell: (row) => (row.publishDate ? formatDateOnly(row.publishDate) : "—"),
+      cell: (row) => (
+        <PublishTime channels={row.channels} publishDate={row.publishDate} empty="—" />
+      ),
     },
     {
       id: "types",

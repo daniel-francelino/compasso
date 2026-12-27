@@ -72,6 +72,11 @@ export function formatPercent(value: number, fractionDigits = 0): string {
   }).format(value);
 }
 
+export function formatCountry(code: string): string {
+  if (!/^[A-Z]{2}$/.test(code)) return code;
+  return new Intl.DisplayNames(LOCALE, { type: "region" }).of(code) ?? code;
+}
+
 export function formatBytes(bytes: number): string {
   const units = ["B", "KB", "MB", "GB", "TB"];
   let value = bytes;

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { MetricKey } from "@/lib/shared/enums";
+import { eachDate, startOfMonthDate, startOfWeekDate } from "@/lib/shared/dates";
+import { MetricGranularity, MetricKey } from "@/lib/shared/enums";
 
 export const totalSchema = z.object({
   sum: z.number(),
@@ -22,6 +23,7 @@ export const overviewSchema = z.object({
   previous_from: z.string().nullable(),
   previous_to: z.string().nullable(),
   granularity: z.string(),
+  reach_basis: z.string().optional(),
   first_day: z.string().nullable(),
   last_day: z.string().nullable(),
   totals: z.record(z.string(), totalSchema),
@@ -33,31 +35,6 @@ export const overviewSchema = z.object({
 });
 
 export type Overview = z.infer<typeof overviewSchema>;
-
-export const Trend = { Up: "up", Down: "down", Flat: "flat", None: "none" } as const;
-export type Trend = (typeof Trend)[keyof typeof Trend];
-
-export type Delta = {
-  absolute: number;
-  percent: number | null;
-  trend: Trend;
-};
-
-export const FLAT_THRESHOLD = 0.005;
-
-export const deltaOf = (current: number | undefined, previous: number | undefined): Delta => {
-  if (current === undefined || previous === undefined) {
-    return { absolute: 0, percent: null, trend: Trend.None };
-  }
-  const absolute = current - previous;
-  const percent = previous === 0 ? null : absolute / previous;
-  const small = percent !== null && Math.abs(percent) < FLAT_THRESHOLD;
-  if (absolute === 0 || small) return { absolute, percent, trend: Trend.Flat };
-  return { absolute, percent, trend: absolute > 0 ? Trend.Up : Trend.Down };
-};
-
-export const followerGain = (total: MetricTotal | undefined): number | undefined =>
-  total === undefined ? undefined : total.last - total.first;
 
 export const engagementRate = (interactions: number | undefined, reach: number | undefined) =>
   interactions === undefined || reach === undefined || reach === 0 ? null : interactions / reach;
@@ -79,4 +56,18 @@ export const SUMMED_METRICS: readonly MetricKey[] = [
 export const hasEnoughData = (overview: Overview): boolean =>
   Object.values(overview.totals).some((total) => total.days > 0);
 
-export const partialDays = (overview: Overview, today: string): boolean => overview.to >= today;
+const bucketOf = (day: string, granularity: string): string => {
+  if (granularity === MetricGranularity.Month) return startOfMonthDate(day);
+  return granularity === MetricGranularity.Week ? startOfWeekDate(day, true) : day;
+};
+
+export const bucketStarts = (from: string, to: string, granularity: string): string[] => [
+  ...new Set(eachDate(from, to).map((day) => bucketOf(day, granularity))),
+];
+
+export type GapPoint = { start: string; value: number | null };
+
+export const alignSeries = (points: MetricPoint[], starts: string[]): GapPoint[] => {
+  const values = new Map(points.map((point) => [point.start, point.value]));
+  return starts.map((start) => ({ start, value: values.get(start) ?? null }));
+};

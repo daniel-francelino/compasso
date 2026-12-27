@@ -37,6 +37,8 @@ const OBJECT_ACCESS_SUBCODE = 33;
 const PROVIDER_LIMIT = 200;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_SERVER_ERROR = 500;
+const REQUEST_TIMEOUT_MS = 20_000;
+export const UNREADABLE_REPLY = "invalid_response";
 
 const failure = (
   code: PublishErrorCode,
@@ -89,7 +91,7 @@ const respond = async <T>(
   const parsed = schema.safeParse(json);
   if (parsed.success) return { ok: true, data: parsed.data };
   logError("instagram: unexpected response shape", path);
-  return failure(PublishErrorCode.Rejected, "invalid_response", false);
+  return failure(PublishErrorCode.Rejected, UNREADABLE_REPLY, false);
 };
 
 const networkFailure = (path: string, error: unknown): MetaFailure => {
@@ -107,7 +109,11 @@ export const graphGet = async <T>(
   for (const [key, value] of Object.entries(params)) target.searchParams.set(key, value);
   if (token !== null) target.searchParams.set("access_token", token);
   try {
-    return await respond(await fetch(target, { method: "GET" }), target.pathname, schema);
+    const response = await fetch(target, {
+      method: "GET",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    return await respond(response, target.pathname, schema);
   } catch (error) {
     return networkFailure(target.pathname, error);
   }
@@ -123,6 +129,7 @@ export const graphPost = async <T>(
   try {
     const response = await fetch(target, {
       method: "POST",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       headers: {
         authorization: `Bearer ${token}`,
         "content-type": "application/x-www-form-urlencoded",

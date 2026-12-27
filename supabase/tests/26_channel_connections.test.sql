@@ -1,6 +1,6 @@
 begin;
 
-select plan(38);
+select plan(39);
 
 create function pg_temp.act_as(p_user uuid) returns void language plpgsql as $$
 begin
@@ -227,6 +227,11 @@ select public.channel_connection_store(
 update public.channel_connections set status = 'active'
 where channel_id = current_setting('t.channel')::uuid;
 select public.metrics_collection_attempted(current_setting('t.channel')::uuid);
+select is(
+  public.metrics_collection_attempted(current_setting('t.channel')::uuid),
+  false,
+  'an overlapping run cannot claim the same channel'
+);
 select is(
   public.metrics_collect_targets() -> 0 ->> 'channel_id',
   current_setting('t.other'),

@@ -8,6 +8,7 @@ import {
   topPostSchema,
 } from "@/lib/shared/metrics/dto";
 import { overviewSchema } from "@/lib/shared/metrics/compute";
+import { reportHealthSchema } from "@/lib/shared/metrics/health";
 import { HighlightTone } from "@/lib/shared/metrics/highlights";
 
 export const MetricBlockKind = {
@@ -39,12 +40,36 @@ export const metricBlockLabels: Record<MetricBlockKind, string> = {
 
 export const defaultReportBlocks: MetricBlockKind[] = [
   MetricBlockKind.Summary,
+  MetricBlockKind.TopPosts,
   MetricBlockKind.Followers,
   MetricBlockKind.Reach,
-  MetricBlockKind.TopPosts,
-  MetricBlockKind.Formats,
-  MetricBlockKind.Marks,
 ];
+
+export const MetricsViewer = { Team: "team", Client: "client" } as const;
+export type MetricsViewer = (typeof MetricsViewer)[keyof typeof MetricsViewer];
+
+export const MAX_SENTENCES = 3;
+export const MAX_NEXT_STEPS = 3;
+export const SENTENCE_MAX_LENGTH = 300;
+export const SUMMARY_MAX_LENGTH = 600;
+
+export const linesOf = (text: string): string[] =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+
+const sentenceList = z
+  .array(z.string().trim().min(1).max(SENTENCE_MAX_LENGTH, "Uma das frases é longa demais."))
+  .max(MAX_SENTENCES, "No máximo 3 frases.");
+
+export const reportSentencesSchema = z.object({
+  summary: z.string().trim().max(SUMMARY_MAX_LENGTH, "O resumo é longo demais."),
+  improved: sentenceList,
+  dropped: sentenceList,
+});
+
+export type ReportSentences = z.infer<typeof reportSentencesSchema>;
 
 export const reportBlockSchema = z.object({
   kind: z.nativeEnum(MetricBlockKind),
@@ -74,7 +99,7 @@ export const highlightSnapshotSchema = z.object({
 });
 
 export const reportSnapshotSchema = z.object({
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
   generatedAt: z.string(),
   account: z.object({ username: z.string(), followers: z.number().int().nullable() }),
   periodLabel: z.string(),
@@ -82,6 +107,8 @@ export const reportSnapshotSchema = z.object({
   summary: z.string().nullable(),
   highlights: z.array(highlightSnapshotSchema),
   analysis: analysisSchema,
+  sentences: reportSentencesSchema.optional(),
+  health: reportHealthSchema.optional(),
 });
 
 export type ReportSnapshot = z.infer<typeof reportSnapshotSchema>;

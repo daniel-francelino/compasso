@@ -1,11 +1,17 @@
 import { z } from "zod";
 import { MetricKey } from "@/lib/shared/enums";
-import { GRAPH_BASE, type MetaResult, graphGet } from "@/lib/shared/social/graph.server";
-import { utcDayStartSeconds } from "@/lib/shared/dates";
+import {
+  GRAPH_BASE,
+  type MetaFailure,
+  type MetaResult,
+  graphGet,
+} from "@/lib/shared/social/graph.server";
+import { PublishErrorCode } from "@/lib/shared/social/publish-codes";
+import { addDaysToDate, dayStartSeconds, toMs } from "@/lib/shared/dates";
 
-const SECONDS_PER_DAY = 86400;
 const CAPTION_EXCERPT_LENGTH = 200;
 const MEDIA_PAGE_SIZE = 50;
+const MEDIA_MAX_PAGES = 20;
 
 export const ACCOUNT_METRICS: Record<string, MetricKey> = {
   reach: MetricKey.Reach,
@@ -29,8 +35,6 @@ export const POST_METRICS: Record<string, string> = {
   shares: "shares",
   total_interactions: "interactions",
 };
-
-const FALLBACK_POST_METRICS = ["reach", "likes", "comments", "saved", "shares"];
 
 const insightsSchema = z.object({
   data: z.array(
@@ -71,6 +75,12 @@ const mediaListSchema = z.object({
       timestamp: z.string().min(1),
     }),
   ),
+  paging: z
+    .object({
+      next: z.string().optional(),
+      cursors: z.object({ after: z.string().optional() }).optional(),
+    })
+    .optional(),
 });
 
 export type DailyRow = { day: string; metric: MetricKey; value: number };
@@ -89,64 +99,111 @@ export type AudienceRow = {
   breakdown: Record<string, number | Record<string, number>>;
 };
 
+type Insight = z.infer<typeof insightsSchema>["data"][number];
+
+export type Asked<T> = { values: T; refused: MetricKey[] };
+
+export const isRefusal = (failure: MetaFailure): boolean =>
+  failure.code === PublishErrorCode.Rejected && !failure.accessDenied;
+
+const askInsights = async (
+  token: string,
+  id: string,
+  names: string[],
+  params: Record<string, string>,
+): Promise<MetaResult<{ items: Insight[]; refused: string[] }>> => {
+  const ask = (metric: string) =>
+    graphGet(`${GRAPH_BASE}/${id}/insights`, token, { ...params, metric }, insightsSchema);
+  const together = await ask(names.join(","));
+  if (together.ok) return { ok: true, data: { items: together.data.data, refused: [] } };
+  if (!isRefusal(together)) return together;
+  const items: Insight[] = [];
+  const refused: string[] = [];
+  for (const name of names) {
+    const alone = await ask(name);
+    if (alone.ok) items.push(...alone.data.data);
+    if (alone.ok) continue;
+    if (!isRefusal(alone)) return alone;
+    refused.push(name);
+  }
+  return { ok: true, data: { items, refused } };
+};
+
+const keysOf = (names: string[], keys: Record<string, string>): MetricKey[] =>
+  Object.values(MetricKey).filter((key) => names.some((name) => keys[name] === key));
+
 export const fetchAccountDay = async (
   token: string,
   accountId: string,
   day: string,
-): Promise<MetaResult<DailyRow[]>> => {
-  const since = utcDayStartSeconds(day);
-  const result = await graphGet(
-    `${GRAPH_BASE}/${accountId}/insights`,
-    token,
-    {
-      metric: Object.keys(ACCOUNT_METRICS).join(","),
-      period: "day",
-      metric_type: "total_value",
-      since: String(since),
-      until: String(since + SECONDS_PER_DAY),
-    },
-    insightsSchema,
-  );
+  timeZone: string,
+  skip: MetricKey[] = [],
+): Promise<MetaResult<Asked<DailyRow[]>>> => {
+  const names = Object.entries(ACCOUNT_METRICS)
+    .filter(([, key]) => !skip.includes(key))
+    .map(([name]) => name);
+  const result = await askInsights(token, accountId, names, {
+    period: "day",
+    metric_type: "total_value",
+    since: String(dayStartSeconds(day, timeZone)),
+    until: String(dayStartSeconds(addDaysToDate(day, 1), timeZone)),
+  });
   if (!result.ok) return result;
   const rows: DailyRow[] = [];
-  for (const item of result.data.data) {
+  for (const item of result.data.items) {
     const metric = ACCOUNT_METRICS[item.name];
     const value = item.total_value?.value;
     if (metric !== undefined && value !== undefined) rows.push({ day, metric, value });
   }
-  return { ok: true, data: rows };
+  return {
+    ok: true,
+    data: { values: rows, refused: keysOf(result.data.refused, ACCOUNT_METRICS) },
+  };
 };
+
+const excerptOf = (caption: string): string =>
+  Array.from(caption).slice(0, CAPTION_EXCERPT_LENGTH).join("");
+
+const toIndexed = (item: z.infer<typeof mediaListSchema>["data"][number]): IndexedMedia => ({
+  externalMediaId: item.id,
+  permalink: item.permalink ?? null,
+  mediaType: item.media_type ?? "UNKNOWN",
+  productType: item.media_product_type ?? null,
+  postedAt: item.timestamp,
+  captionExcerpt: item.caption === undefined ? null : excerptOf(item.caption),
+});
 
 export const fetchMediaList = async (
   token: string,
   accountId: string,
+  since: Date,
 ): Promise<MetaResult<IndexedMedia[]>> => {
-  const result = await graphGet(
-    `${GRAPH_BASE}/${accountId}/media`,
-    token,
-    {
-      fields: "id,caption,media_type,media_product_type,permalink,timestamp",
-      limit: String(MEDIA_PAGE_SIZE),
-    },
-    mediaListSchema,
-  );
-  if (!result.ok) return result;
-  return {
-    ok: true,
-    data: result.data.data.map((item) => ({
-      externalMediaId: item.id,
-      permalink: item.permalink ?? null,
-      mediaType: item.media_type ?? "UNKNOWN",
-      productType: item.media_product_type ?? null,
-      postedAt: item.timestamp,
-      captionExcerpt: item.caption?.slice(0, CAPTION_EXCERPT_LENGTH) ?? null,
-    })),
-  };
+  const found: IndexedMedia[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < MEDIA_MAX_PAGES; page += 1) {
+    const result = await graphGet(
+      `${GRAPH_BASE}/${accountId}/media`,
+      token,
+      {
+        fields: "id,caption,media_type,media_product_type,permalink,timestamp",
+        limit: String(MEDIA_PAGE_SIZE),
+        ...(after === undefined ? {} : { after }),
+      },
+      mediaListSchema,
+    );
+    if (!result.ok) return result;
+    found.push(...result.data.data.map(toIndexed));
+    const oldest = result.data.data.at(-1)?.timestamp;
+    const { next, cursors } = result.data.paging ?? {};
+    after = next === undefined ? undefined : cursors?.after;
+    if (after === undefined || oldest === undefined || toMs(oldest) < toMs(since)) break;
+  }
+  return { ok: true, data: found };
 };
 
-const postMetricsOf = (data: z.infer<typeof insightsSchema>["data"]): Record<string, number> => {
+const postMetricsOf = (items: Insight[]): Record<string, number> => {
   const metrics: Record<string, number> = {};
-  for (const item of data) {
+  for (const item of items) {
     const key = POST_METRICS[item.name];
     const value = item.values?.[0]?.value;
     if (key !== undefined && typeof value === "number") metrics[key] = value;
@@ -157,21 +214,16 @@ const postMetricsOf = (data: z.infer<typeof insightsSchema>["data"]): Record<str
 export const fetchPostMetrics = async (
   token: string,
   mediaId: string,
-): Promise<MetaResult<Record<string, number>>> => {
-  const full = await graphGet(
-    `${GRAPH_BASE}/${mediaId}/insights`,
-    token,
-    { metric: Object.keys(POST_METRICS).join(",") },
-    insightsSchema,
-  );
-  if (full.ok) return { ok: true, data: postMetricsOf(full.data.data) };
-  const reduced = await graphGet(
-    `${GRAPH_BASE}/${mediaId}/insights`,
-    token,
-    { metric: FALLBACK_POST_METRICS.join(",") },
-    insightsSchema,
-  );
-  return reduced.ok ? { ok: true, data: postMetricsOf(reduced.data.data) } : reduced;
+): Promise<MetaResult<Asked<Record<string, number>>>> => {
+  const result = await askInsights(token, mediaId, Object.keys(POST_METRICS), {});
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    data: {
+      values: postMetricsOf(result.data.items),
+      refused: keysOf(result.data.refused, POST_METRICS),
+    },
+  };
 };
 
 const audienceBreakdown = async (

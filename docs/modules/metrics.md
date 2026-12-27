@@ -29,7 +29,8 @@ What the data cannot give (said on the screen, not hidden):
 - **History starts at the connection** (plus what Meta returns for the backfill). The screen shows "Dados a partir de dd/mm/aaaa" and never invents earlier days.
 - **Followers before the connection are unknown.** Growth is shown from the first stored day.
 - **Audience needs 100+ followers** (Meta rule); below it the block says so.
-- **Missing is not zero.** A day without data is a gap in the chart and "Sem dados" in text.
+- **Missing is not zero.** A day without data is a gap in the chart and "Sem dados" in text; a post without a measurement is left out of every average.
+- **Unique counts are not summed.** Reach and accounts engaged of a week or month are the **average per day**; the engagement rate is computed **per post** only.
 - **Today is incomplete.** The current day and the last day are marked "parcial" until Meta finishes them.
 - **Posts made outside Aura Creative** appear (without the link to a content) and are labeled "Publicado fora do Aura Creative".
 
@@ -55,13 +56,13 @@ The order is the order of the story the manager tells: **how are we, what grew, 
 
 | # | Block | What it shows | Chart |
 |---|---|---|---|
-| 1 | **Resumo do período** | Four to six tiles: Seguidores (total and net gain), Alcance, Visualizações, Interações, Visitas ao perfil, Posts publicados. Each tile: big number, **change against the comparison period** in absolute and percent with an arrow and a word ("subiu", "caiu", "estável"), and a small trend line | Stat tile with sparkline |
+| 1 | **Resumo do período** | **Four headline tiles**, in this order: "Visualizações" (headline), "Alcance médio por dia" (support), "Seguidores" (total and net gain), "Interações". Without any view in the period the first two swap places. Each tile: big number, a one-line plain explanation (section 9) and the **change against the comparison period** in absolute and percent (absolute only when the percent rule of section 6 fails) with an arrow and a word ("subiu", "caiu", "estável"). A tile without data says "Sem dados", never 0. The team also sees the days with data of each tile and a table "Comparação do período" (current, previous, change, days with data) that adds "Visitas ao perfil" and "Posts publicados" | Stat tiles and a table |
 | 2 | **Frase-resumo** | One or two sentences generated from the numbers, for example "Em outubro, o perfil ganhou 214 seguidores (+18% em relação a setembro) e o alcance cresceu 32%." Always editable by the manager in the report (section 7) | Text |
 | 3 | **Crescimento de seguidores** | Total followers over time; below it, bars of new followers and lost followers per day or week. Marks (section 5) appear as labeled vertical lines. The comparison period is drawn as a lighter line | Line/area + bars, shared time axis |
 | 4 | **Alcance e visualizações** | Daily or weekly reach and views, split when possible into "seguidores" and "não seguidores" (growth beyond the current audience is the sign of discovery). Comparison line | Area / stacked bars |
-| 5 | **Interações** | Likes, comments, saves, shares per period, and the **engagement rate** (interactions over reach, defined in the glossary) | Stacked bars + one line |
-| 6 | **Melhores posts** | Ranked list (top 5 by the metric the manager picks: alcance, interações, salvamentos, compartilhamentos), each row with the post preview, date, format, caption excerpt, its numbers and a link to the post and, when it was made in Aura Creative, to the **content** (so the manager sees what was approved) | Table with inline bars |
-| 7 | **O que funciona** | Average result **by format** (post, carrossel, reel, story) and **by day of week and hour** ("melhor horário"). Shows the number of posts behind each bar and hides a bar with fewer than three posts ("poucos posts para comparar") | Horizontal bars; heat grid (day × hour) |
+| 5 | **Interações** | Likes, comments, saves, shares per period. The **engagement rate** (interactions over reach) is shown per post in block 6, never for the period | Stacked bars |
+| 6 | **Melhores posts** | Ranked list (top 5 by the metric the manager picks: alcance, visualizações, interações, salvamentos, compartilhamentos). Only posts **7 days old or more** that have the metric are ranked; each is compared with the **typical result** (the median of the measured posts of the period, shown only with 8 or more of them): "acima do típico", "perto do típico" or "abaixo do típico" (10% apart). Younger posts are listed apart as "Ainda medindo", without a position. Each row has date, format, caption excerpt, its number, the link to the post and, when it was made in Aura Creative, to the **content** | Table with inline bars |
+| 7 | **O que funciona** | **Median** result **by format** (image, carousel, video, reel, story), **by day of week** and **by hour** (day and hour are never combined). Uses only posts 7 days old or more; needs 8 such posts in the period and 3 per bar, else "poucos posts para comparar"; shows the number of posts behind each bar | Horizontal bars; heat grid (day × hour) |
 | 8 | **Audiência** | Age and gender, top cities and countries, when followers are online. Weekly snapshot, with the comparison to the previous snapshot | Bars; grid |
 | 9 | **Conteúdo planejado x publicado** | Posts planned in the period against published ones, how many were automatic, how many failed. Ties the metrics to the team's work | Small table |
 | 10 | **Anotações** | The manager's notes and marks in the period (section 5) | List |
@@ -71,11 +72,12 @@ Blocks 3 to 8 each have a title that states the conclusion when it is clear (for
 ### 4.3 Reading aids for the manager
 
 - **Help text in plain language** for every metric (glossary, section 9). Hovering a term never hides essential information.
-- **Highlights** (section 6) at the top: up to five facts, ordered by importance, each with a link that scrolls to its block.
+- **Highlights** (section 6) at the top, followed by "O que fazer a seguir": up to three tests suggested by fixed rules.
+- **Data health line** at the top: "Dados de 28 dos 30 dias. Dados a partir de dd/mm/aaaa. Última coleta em dd/mm/aaaa hh:mm." The days with data are the largest number of days that any account metric has in the period (followers excluded). When the period reaches today or yesterday it adds "Dados parciais: o Instagram ainda está atualizando os últimos dias."
 
 ### 4.4 States (UI-2)
 
-Skeleton that keeps the layout height → error with retry → **not connected** ("Conecte o Instagram deste canal para ver as métricas", button to the channel panel) → **connected, collecting** ("Estamos coletando os primeiros dados; volte em um dia") → **no data in the period** → **partial** (tiles that have no data say "Sem dados", never 0) → complete.
+Skeleton that keeps the layout height → error with retry → **not connected** ("Conecte o Instagram desta marca para ver os resultados", button to the channel panel) → **connected, collecting** ("Estamos coletando os primeiros dados. Volte em um dia.") → **no data in the period** → **partial** (tiles that have no data say "Sem dados", never 0) → complete.
 
 ## 5. Notes and marks (the manager's story)
 
@@ -90,21 +92,34 @@ Numbers alone do not explain growth. The manager records **what happened** on a 
 
 ## 6. Highlights (automatic text, no AI)
 
-A fixed set of rules turns the data into sentences, so the result is predictable, testable and never invents a cause. A rule fires only when the change is above a threshold and the data is complete enough.
+A fixed set of rules turns the data into sentences, so the result is predictable, testable and never invents a cause. Sentences are grouped as **"O que melhorou"**, **"O que caiu"** and **"Outros destaques"**, at most three in each.
+
+**Comparison rules** (one module, `lib/shared/metrics/comparison.ts`, used by the tiles and the sentences):
+
+| Rule | Value |
+|---|---|
+| Coverage | A comparison needs data for at least 80% of the days of **both** periods; else "Ainda não dá para comparar" and no percent |
+| Percent | Only when the previous value is at least 30; else absolute only |
+| Uneven days | Summed metrics (views, interactions) whose periods have different numbers of days with data are compared by the daily average ("por dia") |
+| Year comparison | The texts say "mesmo período do ano passado" |
+| "Este mês" | Ends yesterday (today on the first day of the month) |
+| Relevant change | At least 10% (below it, "estável"); a drop is strong from 20% |
+| Followers | The net gain is stated, and two gains are compared, only from a difference of at least max(5, 0.5% of the followers); never as a percent |
+| Posts | Only posts 7 days old or more; at least 3 per group and 8 in the period; median, not mean |
 
 | Rule | Example sentence (pt-BR) |
 |---|---|
-| Follower growth against the comparison period | "Você ganhou 214 seguidores, 18% a mais que no mês anterior." |
-| Reach growth or drop | "O alcance cresceu 32%: mais gente viu seus posts." |
-| Best post | "O post de 12/10 foi o de maior alcance: 4.820 pessoas." |
-| Best format | "Carrosséis tiveram, em média, 2,1 vezes mais salvamentos que posts de imagem." (only with enough posts) |
-| Best time | "Quintas às 19h concentram os melhores resultados." (only with enough posts) |
-| Reach beyond followers | "62% do alcance veio de quem ainda não segue você." |
-| Posting rhythm | "Foram 9 posts, contra 14 no mês anterior." |
-| Drop alert | "O alcance caiu 24%. Veja se houve menos posts ou mudança de horário." |
-| Data limits | "Faltam dados do dia 03/10." |
+| Followers | "O perfil ganhou 214 seguidores. No período anterior, o saldo foi de +120." |
+| Reach, views, interactions | "O alcance médio por dia subiu 32% em relação ao período anterior." / "As interações passaram de 12 para 25." (previous below 30) |
+| Best post (7 days or more) | "O post de 12/10 foi o de maior resultado: 4.820." |
+| Best format | "Reels tiveram o melhor resultado típico: mediana de 90, contra 30 de Carrosséis." |
+| Best weekday and best hour (two separate sentences) | "Entre os dias da semana, quintas tiveram o melhor resultado típico." |
+| Posting rhythm | "Foram 9 posts, contra 14 no período anterior." |
+| Data limits | "Ainda não dá para comparar: faltam dados do período anterior." |
 
-The thresholds and the wording live in one module (`lib/shared/metrics/highlights.ts`, proposal) with unit tests per rule; every sentence is a template with the numbers filled in. A sentence never states a cause the data cannot prove; it states a fact and, at most, a question. Whether to add AI-written commentary later is an open decision (M-5).
+**Suggested tests** ("O que fazer a seguir"), at most three, in this order, each only when its rule holds: the best format ("Teste publicar mais Reels no próximo período e compare o resultado."), the best weekday and the best hour (the leader rules of the sentences), fewer posts than in the comparison period ("Teste voltar ao ritmo de 14 posts no período e compare o resultado.") and, when nothing else applies and reach or views fell, "Teste dois posts em um formato diferente do habitual e compare com o resultado típico." They are offered to the manager and never reach the client by themselves.
+
+Every sentence is a template with the numbers filled in, with unit tests per rule. A sentence never states a cause the data cannot prove. Whether to add AI-written commentary later is an open decision (M-5).
 
 ## 7. Reports (what the manager sends)
 
@@ -116,7 +131,8 @@ A **report** is a frozen, curated view of one period for one channel, written fo
 
 1. **Period and comparison** (taken from the analysis screen, editable).
 2. **Blocks to include**: a checklist of the blocks of section 4.2 (default: summary, sentence, followers growth, reach, best posts, what works, next steps). Each block can have a custom title and a short **comment by the manager** ("Este mês o foco foi reels; veja que o alcance dobrou").
-3. **Message to the client**: a short introduction (a few lines) and **"Próximos passos"** (up to five bullet items for the next period, which turns the report into a plan).
+3. **Message to the client**: a short introduction (a few lines) and **"Próximos passos"** (up to **three** items for the next period, one per line; "Usar sugestões" fills them with the suggested tests of section 6, which the manager edits).
+3b. **Sentences**: the summary paragraph, "O que melhorou" and "O que caiu" (up to three lines each) come filled with the generated text. The manager edits or removes any line; an edited text is saved with the draft (`metric_reports.sentences`), an untouched one stays generated and follows the period. "Voltar ao texto automático" discards the edits.
 4. **Marks to show** (which of section 5).
 5. **Preview** exactly as the client will see it, in the portal layout.
 6. **"Publicar para o cliente"**: confirmation dialog naming the brand and period; the numbers are **frozen** at that moment.
@@ -126,7 +142,8 @@ A **report** is a frozen, curated view of one period for one channel, written fo
 | Rule | Detail |
 |---|---|
 | Snapshot | On publish, the numbers of every included block are copied into the report (JSON). The report never changes afterwards, even if Meta revises the data. A correction is a new version, linked to the previous one; the client sees the latest and the history |
-| Draft | Auto-saved while editing; a draft is internal only |
+| Draft | Saved with "Salvar rascunho" (and before publishing); a draft is internal only |
+| Sentences | `sentences` is null while the text is the generated one. On publish the text in use is frozen in the snapshot, with the data health; after publishing neither can change (trigger) |
 | Status | `draft`, `published`, `withdrawn` (`withdrawn` hides it from the client but keeps the record, GOLD-8) |
 | Notification | Publishing sends the portal notification "Novo relatório de resultados" to the brand's portal users who have the action, through `notify_users` in the same transaction |
 | Audit | `metrics_report.published`, `metrics_report.withdrawn` (ids and period only) |
@@ -145,10 +162,13 @@ A **report** is a frozen, curated view of one period for one channel, written fo
 
 Routes (proposal): `/portal/brands/$brandId/metrics` (the list and the latest report) and `/portal/brands/$brandId/metrics/$reportId`, guard `portal.view` plus the action `metrics.portal_view` (so a brand can have the portal without metrics).
 
-- **"Resultados"** opens on the **latest published report**: the message, the summary tiles, the growth story, the best posts, "Próximos passos". Language is plain, no abbreviations without explanation, large numbers, one idea per block, readable at 360 px (UI-7).
+- **"Resultados"** opens on the **latest published report**. Language is plain, no abbreviations without explanation, large numbers, one idea per block, readable at 360 px (UI-7).
+- **Order of a report:** title, period and data health ("Dados de 28 dos 30 dias."); message; summary paragraph; the four tiles (block "Resumo do período"); "O que melhorou" and "O que caiu"; the 3 best posts; "Próximos passos"; the other chosen blocks in the order of the manager (by default followers and weekly views); "O que ainda não dá para ver" (missing days, comparison not possible) and the note about Instagram numbers.
+- **Client view of the blocks:** the reach block shows only the weekly views chart; the best posts show no rates; the planned block shows only planned and published; codes are translated and the audience is a percentage of the followers with that data. The team preview shows exactly this view.
+- **Posts made outside Aura Creative** are not in the client report (decision N4): the best posts are ranked among the posts made in the tool.
 - **Older reports** in a list by month, each openable and printable.
 - **Read-only**; the client can comment on a report block using the same comment component as approvals (a later improvement), which gives the manager a place to answer questions.
-- **Data access**: the portal never reads the metrics tables; it calls `portal_metrics_report_list` and `portal_metrics_report_get`, which return the **frozen snapshot** and explicit columns only (DATA-2). The snapshot is **projected in SQL** (`metrics_snapshot_for_portal`) to the blocks the manager chose: data of a block that was left out comes back empty, and the posts never carry the internal content id, title or channel row id, whatever the stored snapshot holds. The internal marks and the publication counts reach the client only when the blocks "Marcas e anotações" and "Planejado e publicado" are in the report.
+- **Origin of a post**: the portal shows the content title when the post was made in Aura Creative, else "Publicado pelo Aura Creative" or "Publicado fora do Aura Creative" according to `from_app`. **Data access**: the portal never reads the metrics tables; it calls `portal_metrics_report_list` and `portal_metrics_report_get`, which return the **frozen snapshot** and explicit columns only (DATA-2). The snapshot is **projected in SQL** (`metrics_snapshot_for_portal`) to the blocks the manager chose: data of a block that was left out comes back empty, including the totals and series of the overview (only the metrics of the chosen blocks are sent), and the posts never carry the internal content id or channel row id, whatever the stored snapshot holds; they carry the content title (it is the client's own approved content, decided 2026-12-27) and the `from_app` flag. The internal marks and the publication counts reach the client only when the blocks "Marcas e anotações" and "Planejado e publicado" are in the report. From snapshot version 2 the portal receives the manager's `sentences` and the data `health` instead of the generated highlights and summary, at most three posts made in the tool that are already measured, marks without ids, and only planned and published counts. Snapshot version 1 (reports published before) keeps its posts and sentences.
 - Thumbnails of posts come from Aura Creative's own previews (display copies) for content made in the tool; for posts made outside it the report shows the caption excerpt and an "Abrir no Instagram" link, because Meta's image addresses expire and are not stored.
 
 ## 9. Glossary of metrics (UI copy)
@@ -194,7 +214,7 @@ The exact metric names depend on Meta's reference (see [instagram-publishing.md]
 | Table | Purpose |
 |---|---|
 | `metric_marks` | Marks and notes: `brand_id`, `channel_id` nullable, `starts_on`, `ends_on` nullable, `kind`, `label`, `content_item_id` nullable, `created_by` |
-| `metric_reports` | The report: `brand_id`, `channel_id`, `period_start`, `period_end`, `compare_mode`, `title`, `message`, `next_steps jsonb`, `blocks jsonb` (selection and comments), `snapshot jsonb` (frozen numbers, set on publish), `status`, `version`, `previous_report_id` nullable, `published_by`, `published_at` |
+| `metric_reports` | The report: `brand_id`, `channel_id`, `period_start`, `period_end`, `compare_mode`, `title`, `message`, `next_steps jsonb`, `sentences jsonb` (null = generated), `blocks jsonb` (selection and comments), `snapshot jsonb` (frozen numbers, set on publish), `status`, `version`, `previous_report_id` nullable, `published_by`, `published_at` |
 
 `snapshot` and the published columns are immutable after publish (DATA-6, trigger); a correction is a new row.
 
@@ -203,7 +223,7 @@ The exact metric names depend on Meta's reference (see [instagram-publishing.md]
 | Function | Role |
 |---|---|
 | `metrics_overview(p_brand, p_channel, p_from, p_to, p_compare, p_granularity)` | Series and totals for blocks 1 to 5, aggregated in SQL |
-| `metrics_top_posts(p_brand, p_channel, p_from, p_to, p_by, p_limit)` | Block 6 |
+| `metrics_top_posts(p_brand, p_channel, p_from, p_to, p_by, p_limit, p_app_only)` | Block 6: measured posts ranked, then the ones still measuring, each with the typical (median) result; `p_app_only` keeps only posts made in the tool (client report) |
 | `metrics_breakdown(p_brand, p_channel, p_from, p_to, p_dimension)` | Block 7 (format, weekday, hour) |
 | `metrics_audience(p_brand, p_channel, p_on)` | Block 8 |
 | `metric_mark_save`, `metric_mark_delete` | Marks |
@@ -279,3 +299,35 @@ The exact metric names depend on Meta's reference (see [instagram-publishing.md]
 **Review of 2026-10-26** (standards-reviewer): after it, the portal projection above, the composite foreign keys of `publish_attempts` and `channel_media_index`, the per-role pgTAP matrix and the confirmation before deleting a mark were added.
 
 **Not done / not tested:** the screens in a browser (including 360 px and print to PDF), the contrast of the charts on screen, keyboard use of the charts, a real report published and read by a client, the metric names and the demographics breakdown against Meta ([../pending-external-setup.md](../pending-external-setup.md) I7, I9), Playwright flows.
+
+### 2026-12-27, audit batches B06, B07 and B08
+
+**Migrations:** `20261229110000_metrics_correct_aggregates.sql` (reach and accounts engaged of a week or month are the daily average; a publication recorded by hand is linked to its content by the permalink; the portal receives the title and `from_app`), `20261229120000_metrics_comparison_posts.sql` (breakdowns use posts of 7 days or more that have the metric, median, carousel apart from image) and `20261229130000_metrics_collection_catchup.sql` ([instagram-publishing.md](instagram-publishing.md) section 12). **Not applied to any remote database.**
+
+**Code:** `lib/shared/metrics/comparison.ts` (all comparison rules), `highlights.ts`, `insights.ts`, `compute.ts` (gaps in the charts), `dto.ts`; `lib/shared/format.ts` (`formatCountry`); `components/shared/metrics/` (blocks, tiles, charts, grouped highlights). Fixed on the way: the portal refused any report with best posts, because the stripped ids were required by the schema. **Tests:** pgTAP `28_metrics`; Vitest `highlights`, `insights`, `report`.
+
+**Checks:** `lint`, `typecheck`, `format:check`, `test` (417 Vitest), `db:verify` (1240 assertions, PGlite, not a real Supabase), `check:consistency`, `check:docs` pass. **Build not run and e2e not written, by owner decision (resources).**
+
+**Decisions taken while building:** the follower threshold max(5, 0.5%) applies to the net gain of the period (to state it) and to the difference between two gains (to compare them), never as a percent; a period comparison of the number of posts needs the reach coverage; the best weekday and hour need the same 8 posts and 3 per group and a 10% lead over the second; the best post sentence only needs the post to be 7 days old; the at-most-three limit is per group of sentences.
+
+**Not proven:** every screen in a browser (including the chart gaps, 360 px and print). A report published before this change shows the same numbers, but its tiles and format blocks now follow the new rules, and its weekly or monthly reach chart is hidden because those values were sums.
+
+**Not in these batches:** four headline tiles with coverage, "Ainda medindo" and the data health line (B12); editable sentences and the client layout (B13).
+
+### 2026-12-27, audit batches B12 and B13, and finding I10
+
+**Migrations:** `20261230130000_metrics_posts_median.sql` (`metrics_top_posts` ranks only measured posts of 7 days or more, lists younger ones apart, returns the typical result and takes `p_app_only`) and `20261230140000_metrics_report_sentences.sql` (`metric_reports.sentences`, three next steps, text frozen on publish and immutable, portal projection limited to the chosen blocks and curated from snapshot version 2). **Not applied to any remote database.** Types regenerated with the offline generator.
+
+**Code:** `lib/shared/metrics/` (`health.ts`, `suggestions.ts`, `audience.ts`, `snapshot.ts` used by both the preview and the publication, `delta-text.ts`); `components/shared/metrics/` (four tiles, comparison table, best posts, audience percentages, report view); `components/marketing/metrics/` (`analysis-view.tsx`, `report-texts-fields.tsx`, builder); `lib/marketing/metrics/` (schemas, functions). **Tests:** pgTAP `28_metrics` (ranking, app-only list, limits, draft conflict, immutability, what the portal receives); Vitest `analysis.test.ts`.
+
+**Checks:** `lint`, `typecheck`, `format:check`, `test` (Vitest), `db:verify` (PGlite, not a real Supabase), `check:consistency`, `check:docs` pass. **Build not run and e2e not written, by owner decision (resources).**
+
+**Decisions taken while building:** the days with data are derived in TypeScript from the totals (largest day count of an account metric), so `metrics_overview` did not change; the typical result needs 8 measured posts and is the median of all of them, also for the client list; suggested tests are never filled in automatically; a report asks Meta data for posts made in the tool only (N4), so a brand that posts by hand shows few or no best posts; new drafts and saves accept three next steps (an older draft with more must be trimmed); a published report of snapshot version 1 keeps its sentences and posts but is drawn with the four tiles.
+
+**Not proven:** every screen in a browser (tiles, table and charts at 360 px, print, keyboard); the preview against the published report on real data.
+
+**Not built:** trend line inside the tiles, daily reach with publication marks, the monthly list of past reports as the portal home.
+
+### Review fixes of 2026-12-27
+
+Uneven coverage, year wording, "Este mês", summary without "o perfil" for reach only, client chart titles, no double sign, no follower delta for the client, empty and collection-off states, retry of the report sentences. Weekly and monthly chart sums with missing days are still not corrected. Not checked in a browser; build not run and e2e not written, by owner decision (resources).

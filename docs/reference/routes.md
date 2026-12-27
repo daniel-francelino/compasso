@@ -114,6 +114,7 @@ Reserved first segments (cannot be page slugs): `admin`, `portal`, `api`, `asset
 | `/api/cron/media-cleanup` | Delete expired upload sessions and orphan objects | `Authorization: Bearer ${CRON_SECRET}` |
 | `/api/cron/email-outbox` | Send queued emails with retry | same |
 | `/api/cron/due-notifications` | Run `generate_due_notifications()` once a day (the scheduled kinds); the alternative to `pg_cron` | same |
+| `/api/cron/publish-due` | Publish due posts, warn about expiring connections and collect metrics; called **every minute** by the owner's API, with the daily Vercel cron as backup ([../modules/instagram-publishing.md](../modules/instagram-publishing.md) section 5.4) | same |
 | `/api/cron/notifications` | Only if `pg_cron` is unavailable | same |
 | `/api/media/download` (optional) | Streaming download with re-validation | session + authorization |
 

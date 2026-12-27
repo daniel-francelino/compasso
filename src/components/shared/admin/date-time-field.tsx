@@ -113,7 +113,7 @@ export function DateTimeField({
         : error;
   return (
     <div className="space-y-1.5">
-      <div className="flex min-w-0 items-start gap-2">
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1 space-y-1.5">
           <FieldLabel htmlFor={id} tip={hintTip(label, hint)}>
             {label}
@@ -173,7 +173,7 @@ export function DateTimeField({
             </PopoverContent>
           </Popover>
         </div>
-        <div className="w-40 shrink-0 space-y-1.5">
+        <div className="w-full shrink-0 space-y-1.5 sm:w-40">
           <div className="flex items-center gap-1.5">
             <FieldLabel htmlFor={`${id}-time`}>Hora</FieldLabel>
             <InfoTip label={zoneLabel}>{zoneLabel}</InfoTip>

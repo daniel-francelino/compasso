@@ -14,18 +14,17 @@ import {
 import { Action } from "@/lib/shared/auth/actions";
 import { requireActionServer } from "@/lib/shared/auth/server-guards.server";
 import { MetricGranularity, MetricReportStatus } from "@/lib/shared/enums";
-import { buildHighlights, summarySentence } from "@/lib/shared/metrics/highlights";
-import { bestFormatOf, bestPostOf, bestSlotOf } from "@/lib/shared/metrics/insights";
-import { periodLabel } from "@/lib/shared/metrics/period";
 import { PostRanking } from "@/lib/shared/metrics/ranking";
 import {
   type Analysis,
+  MetricsViewer,
   type ReportBlock,
+  type ReportSentences,
   type ReportSnapshot,
   reportSnapshotSchema,
 } from "@/lib/shared/metrics/report";
+import { buildReportSnapshot } from "@/lib/shared/metrics/snapshot";
 import { type Result, denied, fail, invalid, parseOutput } from "@/lib/shared/server-utils";
-import { nowIso } from "@/lib/shared/dates";
 
 const accountsSchema = z.array(
   z.object({
@@ -58,6 +57,7 @@ export type MetricReport = {
   title: string;
   message: string | null;
   nextSteps: string[];
+  sentences: ReportSentences | null;
   blocks: ReportBlock[];
   status: MetricReportStatus;
   version: number;
@@ -87,6 +87,7 @@ const toReport = (row: z.infer<typeof reportRowSchema>): MetricReport => ({
   title: row.title,
   message: row.message,
   nextSteps: row.next_steps,
+  sentences: row.sentences,
   blocks: row.blocks,
   status: statusOf(row.status),
   version: row.version,
@@ -189,6 +190,7 @@ export const saveMetricReport = createServerFn({ method: "POST" })
         title: data.title,
         message: data.message ?? null,
         next_steps: data.nextSteps,
+        sentences: data.sentences ?? null,
         blocks: data.blocks,
         ...(data.expectedVersion === undefined ? {} : { expected_version: data.expectedVersion }),
       },
@@ -257,6 +259,7 @@ export const publishMetricReport = createServerFn({ method: "POST" })
       compare: report.data.compare_mode,
       granularity: MetricGranularity.Week,
       rankBy: PostRanking.Reach,
+      viewer: MetricsViewer.Client,
     });
     if (!loaded.ok) return loaded;
 
@@ -270,25 +273,13 @@ export const publishMetricReport = createServerFn({ method: "POST" })
     const followers = account?.followers_count ?? null;
 
     const analysis = loaded.analysis;
-    const label = periodLabel({ from: report.data.period_start, to: report.data.period_end });
-    const zone = analysis.overview.timezone;
-    const highlights = buildHighlights({
-      overview: analysis.overview,
-      periodLabel: label,
-      bestPost: bestPostOf(analysis.topPosts, PostRanking.Reach, zone),
-      bestFormat: bestFormatOf(analysis.formats),
-      bestSlot: bestSlotOf(analysis.weekdays, analysis.hours),
-    });
-    const snapshot: ReportSnapshot = {
-      version: 1,
-      generatedAt: nowIso(),
-      account: { username, followers },
-      periodLabel: label,
-      compare: report.data.compare_mode,
-      summary: summarySentence(analysis.overview, label),
-      highlights: highlights.map(({ id, text, tone }) => ({ id, text, tone })),
+    const snapshot = buildReportSnapshot({
       analysis,
-    };
+      range: { from: report.data.period_start, to: report.data.period_end },
+      compare: report.data.compare_mode,
+      sentences: report.data.sentences,
+      account: { username, followers },
+    });
     if (Object.keys(analysis.overview.totals).length === 0) {
       return invalid("Ainda não há dados neste período para publicar.");
     }

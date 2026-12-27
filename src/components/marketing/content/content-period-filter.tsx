@@ -24,7 +24,7 @@ export function ContentPeriodFilter({
       mode="range"
       name="period"
       placeholder="Período"
-      aria-label="Filtrar por período"
+      aria-label="Filtrar por quando publicar"
       className="w-full sm:w-64"
       clearable
       presets

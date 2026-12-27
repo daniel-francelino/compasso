@@ -28,8 +28,8 @@ export function ContentBanners({ content }: { content: ContentDetail }) {
         <Alert>
           <AlertTitle>Versão aprovada</AlertTitle>
           <AlertDescription>
-            Para mudar texto, arquivos, canais ou datas, reabra o conteúdo. Isso exige uma nova
-            aprovação.
+            Para mudar texto, arquivos, canais ou o dia, reabra o conteúdo. Isso exige uma nova
+            aprovação. Só o horário pode ser mudado pelo calendário, sem nova aprovação.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -55,9 +55,9 @@ export function ContentBanners({ content }: { content: ContentDetail }) {
       {overdue ? (
         <Alert>
           <TriangleAlert aria-hidden="true" />
-          <AlertTitle>Data prevista ultrapassada — replanejar</AlertTitle>
+          <AlertTitle>Horário de publicar ultrapassado — replanejar</AlertTitle>
           <AlertDescription>
-            Uma data prevista já passou sem a publicação ser registrada. Reabra o conteúdo para
+            Um horário de publicar já passou sem a publicação ser registrada. Reabra o conteúdo para
             replanejar ou registre a publicação.
           </AlertDescription>
         </Alert>

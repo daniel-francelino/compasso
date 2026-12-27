@@ -7,7 +7,7 @@ import {
 } from "@/lib/marketing/calendar/schemas";
 import { Action } from "@/lib/shared/auth/actions";
 import { requireActionServer } from "@/lib/shared/auth/server-guards.server";
-import type { CalendarEntry } from "@/lib/shared/calendar/types";
+import type { CalendarEntry, CalendarPublication } from "@/lib/shared/calendar/types";
 import {
   CalendarEntryKind,
   CalendarEventType,
@@ -16,6 +16,9 @@ import {
   EditorialStatus,
   Platform,
   PublicationStatus,
+  AutoPublishState,
+  PublishMode,
+  PublishedVia,
 } from "@/lib/shared/enums";
 import { type Result, denied, fail, parseOutput } from "@/lib/shared/server-utils";
 
@@ -28,6 +31,13 @@ const commonShape = {
   item_version: z.number().int().nullable().optional(),
   assignee_name: z.string().nullable().optional(),
   channel_archived: z.boolean().optional(),
+  publish_mode: z.nativeEnum(PublishMode).nullable().optional(),
+  auto_publish_state: z.nativeEnum(AutoPublishState).nullable().optional(),
+  published_via: z.nativeEnum(PublishedVia).nullable().optional(),
+  published_url: z.string().nullable().optional(),
+  last_error_code: z.string().nullable().optional(),
+  connected: z.boolean().optional(),
+  approved: z.boolean().optional(),
 };
 
 const entrySchema = z.object({
@@ -78,6 +88,23 @@ export type CalendarData = {
   truncated: boolean;
 };
 
+const toPublication = (row: z.infer<typeof entrySchema>): CalendarPublication | null =>
+  row.publication_status === null ||
+  row.publication_status === undefined ||
+  row.publish_mode === null ||
+  row.publish_mode === undefined
+    ? null
+    : {
+        publicationStatus: row.publication_status,
+        publishedVia: row.published_via ?? null,
+        mode: row.publish_mode,
+        state: row.auto_publish_state ?? null,
+        lastErrorCode: row.last_error_code ?? null,
+        connected: row.connected ?? false,
+        approved: row.approved ?? false,
+        publishedUrl: row.published_url ?? null,
+      };
+
 const toEntry = (row: z.infer<typeof entrySchema>): CalendarEntry => ({
   kind: row.kind,
   itemId: row.item_id ?? null,
@@ -119,6 +146,7 @@ const toEntry = (row: z.infer<typeof entrySchema>): CalendarEntry => ({
   itemVersion: row.item_version ?? null,
   assigneeName: row.assignee_name ?? null,
   channelArchived: row.channel_archived ?? false,
+  publication: toPublication(row),
 });
 
 export const listCalendarEntries = createServerFn({ method: "GET" })

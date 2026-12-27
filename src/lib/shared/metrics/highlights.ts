@@ -1,6 +1,19 @@
 import { MetricKey } from "@/lib/shared/enums";
 import { formatNumber } from "@/lib/shared/format";
-import { type Overview, deltaOf, followerGain, Trend } from "@/lib/shared/metrics/compute";
+import {
+  Comparability,
+  type Delta,
+  STRONG_DROP,
+  Trend,
+  comparabilityOf,
+  comparePosts,
+  compareTotals,
+  followerGain,
+  isRelevantFollowerChange,
+  isYearComparison,
+  previousPeriodName,
+} from "@/lib/shared/metrics/comparison";
+import type { Overview } from "@/lib/shared/metrics/compute";
 
 export type HighlightPost = {
   externalMediaId: string;
@@ -8,18 +21,31 @@ export type HighlightPost = {
   value: number;
 };
 
+export type HighlightFormat = {
+  label: string;
+  median: number;
+  otherLabel: string;
+  otherMedian: number;
+};
+
 export type HighlightInput = {
   overview: Overview;
-  periodLabel: string;
   bestPost: HighlightPost | null;
-  bestFormat: { label: string; average: number; others: number; posts: number } | null;
-  bestSlot: { label: string; posts: number } | null;
+  bestFormat: HighlightFormat | null;
+  bestWeekday: string | null;
+  bestHour: string | null;
 };
 
 export const Importance = { High: 1, Medium: 2, Low: 3 } as const;
 
 export const HighlightTone = { Good: "good", Bad: "bad", Neutral: "neutral" } as const;
 export type HighlightTone = (typeof HighlightTone)[keyof typeof HighlightTone];
+
+export const highlightGroupLabels: Record<HighlightTone, string> = {
+  [HighlightTone.Good]: "O que melhorou",
+  [HighlightTone.Bad]: "O que caiu",
+  [HighlightTone.Neutral]: "Outros destaques",
+};
 
 export type Highlight = {
   id: string;
@@ -28,145 +54,205 @@ export type Highlight = {
   importance: number;
 };
 
-export const MIN_DAYS = 3;
-export const MIN_POSTS_TO_COMPARE = 3;
-export const RELEVANT_CHANGE = 0.1;
-export const DROP_ALERT = 0.2;
+export const MAX_PER_GROUP = 3;
+
+const neutral = (id: string, text: string, importance: number = Importance.Low): Highlight => ({
+  id,
+  text,
+  tone: HighlightTone.Neutral,
+  importance,
+});
 
 const percentText = (value: number): string =>
   `${formatNumber(Math.round(Math.abs(value) * 100))}%`;
 
-const growthHighlight = (
-  id: string,
-  subject: string,
-  current: number | undefined,
-  previous: number | undefined,
-): Highlight | null => {
-  const delta = deltaOf(current, previous);
-  if (delta.percent === null || Math.abs(delta.percent) < RELEVANT_CHANGE) return null;
+const changed = (delta: Delta): boolean => delta.trend === Trend.Up || delta.trend === Trend.Down;
+
+type Subject = {
+  id: string;
+  metric: MetricKey;
+  field: "sum" | "avg";
+  name: string;
+  up: string;
+  down: string;
+  moved: string;
+};
+
+const subjects: Subject[] = [
+  {
+    id: "reach",
+    metric: MetricKey.Reach,
+    field: "avg",
+    name: "O alcance médio por dia",
+    up: "subiu",
+    down: "caiu",
+    moved: "passou",
+  },
+  {
+    id: "views",
+    metric: MetricKey.Views,
+    field: "sum",
+    name: "As visualizações",
+    up: "subiram",
+    down: "caíram",
+    moved: "passaram",
+  },
+  {
+    id: "interactions",
+    metric: MetricKey.Interactions,
+    field: "sum",
+    name: "As interações",
+    up: "subiram",
+    down: "caíram",
+    moved: "passaram",
+  },
+];
+
+const periodNameOf = (overview: Overview): string => previousPeriodName(isYearComparison(overview));
+
+const changeText = (overview: Overview, subject: Subject, delta: Delta): string => {
+  const reference = `em relação ao ${periodNameOf(overview)}`;
+  const perDay = delta.perDay ? " por dia" : "";
+  if (delta.percent !== null) {
+    const verb = delta.trend === Trend.Up ? subject.up : subject.down;
+    return `${subject.name}${perDay} ${verb} ${percentText(delta.percent)} ${reference}.`;
+  }
+  const total = overview.totals[subject.metric];
+  const value = delta.perDay
+    ? Math.round(((total?.sum ?? 0) / (total?.days ?? 1)) * 10) / 10
+    : (total?.[subject.field] ?? 0);
+  const previous = Math.round((value - delta.absolute) * 10) / 10;
+  return `${subject.name} ${subject.moved} de ${formatNumber(previous)} para ${formatNumber(value)}${perDay} ${reference}.`;
+};
+
+const growthHighlight = (overview: Overview, subject: Subject): Highlight | null => {
+  const delta = compareTotals(overview, subject.metric, subject.field);
+  if (!changed(delta)) return null;
   const up = delta.trend === Trend.Up;
+  const strong = !up && delta.percent !== null && Math.abs(delta.percent) >= STRONG_DROP;
   return {
-    id,
-    text: `${subject} ${up ? "cresceu" : "caiu"} ${percentText(delta.percent)} em relação ao período anterior.`,
+    id: subject.id,
+    text: changeText(overview, subject, delta),
     tone: up ? HighlightTone.Good : HighlightTone.Bad,
-    importance: Math.abs(delta.percent) >= DROP_ALERT && !up ? Importance.High : Importance.Medium,
+    importance: strong ? Importance.High : Importance.Medium,
   };
 };
 
-const BEST_FORMAT_RATIO = 1.3;
+const relevantGain = (overview: Overview): number | undefined => {
+  const total = overview.totals[MetricKey.FollowersTotal];
+  const gain = followerGain(total);
+  if (gain === undefined || !isRelevantFollowerChange(gain, total?.last ?? 0)) return undefined;
+  return gain;
+};
 
-const formatHighlight = (format: HighlightInput["bestFormat"]): Highlight | null => {
-  if (!format || format.posts < MIN_POSTS_TO_COMPARE || format.others <= 0) return null;
-  const ratio = format.average / format.others;
-  if (ratio < BEST_FORMAT_RATIO) return null;
+const signed = (value: number): string =>
+  `${value < 0 ? "−" : "+"}${formatNumber(Math.abs(value))}`;
+
+const followersHighlight = (overview: Overview): Highlight | null => {
+  const gain = relevantGain(overview);
+  if (gain === undefined) return null;
+  const previous = followerGain(overview.previous_totals?.[MetricKey.FollowersTotal]);
+  const comparable = comparabilityOf(overview, MetricKey.FollowersTotal) === Comparability.Ok;
+  const compare =
+    comparable && previous !== undefined
+      ? ` No ${periodNameOf(overview)}, o saldo foi de ${signed(previous)}.`
+      : "";
   return {
-    id: "best-format",
-    text: `${format.label} tiveram, em média, ${formatNumber(ratio, 1)} vezes o resultado dos outros formatos.`,
-    tone: HighlightTone.Good,
-    importance: Importance.Medium,
+    id: "followers",
+    text: `O perfil ${gain > 0 ? "ganhou" : "perdeu"} ${formatNumber(Math.abs(gain))} seguidores.${compare}`,
+    tone: gain > 0 ? HighlightTone.Good : HighlightTone.Bad,
+    importance: Importance.High,
   };
 };
+
+const coverageHighlight = (overview: Overview): Highlight | null => {
+  const status = comparabilityOf(overview, MetricKey.Reach);
+  if (status === Comparability.Ok || status === Comparability.None) return null;
+  const period =
+    status === Comparability.PreviousMissing ? `do ${periodNameOf(overview)}` : "deste período";
+  return neutral(
+    "coverage",
+    `Ainda não dá para comparar: faltam dados ${period}.`,
+    Importance.High,
+  );
+};
+
+const rhythmHighlight = (overview: Overview): Highlight | null => {
+  const previous = overview.previous_posts_published;
+  if (previous === null || previous === 0 || !changed(comparePosts(overview))) return null;
+  return neutral(
+    "rhythm",
+    `Foram ${formatNumber(overview.posts_published)} posts, contra ${formatNumber(previous)} no ${periodNameOf(overview)}.`,
+  );
+};
+
+const postHighlight = (post: HighlightPost | null): Highlight | null =>
+  post === null
+    ? null
+    : neutral(
+        "best-post",
+        `O post de ${post.postedLabel} foi o de maior resultado: ${formatNumber(post.value)}.`,
+        Importance.Medium,
+      );
+
+const formatHighlight = (format: HighlightFormat | null): Highlight | null =>
+  format === null
+    ? null
+    : neutral(
+        "best-format",
+        `${format.label} tiveram o melhor resultado típico: mediana de ${formatNumber(format.median)}, contra ${formatNumber(format.otherMedian)} de ${format.otherLabel}.`,
+        Importance.Medium,
+      );
 
 export const buildHighlights = (input: HighlightInput): Highlight[] => {
-  const { overview } = input;
-  const totals = overview.totals;
-  const previous = overview.previous_totals;
-  const found: (Highlight | null)[] = [];
-  const reach = totals[MetricKey.Reach];
-
-  if ((reach?.days ?? 0) < MIN_DAYS && (totals[MetricKey.FollowersTotal]?.days ?? 0) < MIN_DAYS) {
+  const { overview, bestWeekday, bestHour } = input;
+  if (Object.keys(overview.totals).length === 0) {
     return [
-      {
-        id: "little-data",
-        text: "Ainda há poucos dias de dados. Os destaques aparecem conforme o histórico cresce.",
-        tone: HighlightTone.Neutral,
-        importance: Importance.Low,
-      },
+      neutral(
+        "little-data",
+        "Ainda há poucos dias de dados. Os destaques aparecem conforme o histórico cresce.",
+      ),
     ];
   }
 
-  const gain = followerGain(totals[MetricKey.FollowersTotal]);
-  const previousGain = previous ? followerGain(previous[MetricKey.FollowersTotal]) : undefined;
-  if (gain !== undefined && gain !== 0) {
-    const compare =
-      previousGain !== undefined && previousGain > 0
-        ? ` (${gain > previousGain ? "mais" : "menos"} que no período anterior, que teve ${formatNumber(previousGain)})`
-        : "";
-    found.push({
-      id: "followers",
-      text: `O perfil ${gain > 0 ? "ganhou" : "perdeu"} ${formatNumber(Math.abs(gain))} seguidores${compare}.`,
-      tone: gain > 0 ? HighlightTone.Good : HighlightTone.Bad,
-      importance: Importance.High,
-    });
-  }
+  const found = [
+    coverageHighlight(overview),
+    followersHighlight(overview),
+    ...subjects.map((subject) => growthHighlight(overview, subject)),
+    postHighlight(input.bestPost),
+    formatHighlight(input.bestFormat),
+    bestWeekday === null
+      ? null
+      : neutral(
+          "best-weekday",
+          `Entre os dias da semana, ${bestWeekday} tiveram o melhor resultado típico.`,
+        ),
+    bestHour === null
+      ? null
+      : neutral("best-hour", `Entre os horários, ${bestHour} teve o melhor resultado típico.`),
+    rhythmHighlight(overview),
+  ].filter((item): item is Highlight => item !== null);
 
-  found.push(
-    growthHighlight(
-      "reach",
-      "O alcance diário médio",
-      reach?.avg,
-      previous?.[MetricKey.Reach]?.avg,
-    ),
-    growthHighlight(
-      "interactions",
-      "As interações",
-      totals[MetricKey.Interactions]?.sum,
-      previous?.[MetricKey.Interactions]?.sum,
-    ),
+  return Object.values(HighlightTone).flatMap((tone) =>
+    found
+      .filter((item) => item.tone === tone)
+      .sort((left, right) => left.importance - right.importance)
+      .slice(0, MAX_PER_GROUP),
   );
-
-  if (input.bestPost) {
-    found.push({
-      id: "best-post",
-      text: `O post de ${input.bestPost.postedLabel} foi o de maior resultado: ${formatNumber(input.bestPost.value)}.`,
-      tone: HighlightTone.Good,
-      importance: Importance.Medium,
-    });
-  }
-
-  found.push(formatHighlight(input.bestFormat));
-
-  if (input.bestSlot && input.bestSlot.posts >= MIN_POSTS_TO_COMPARE) {
-    found.push({
-      id: "best-slot",
-      text: `${input.bestSlot.label} concentra os melhores resultados.`,
-      tone: HighlightTone.Good,
-      importance: Importance.Low,
-    });
-  }
-
-  const posts = overview.posts_published;
-  const previousPosts = overview.previous_posts_published;
-  if (previousPosts !== null && previousPosts > 0 && posts !== previousPosts) {
-    found.push({
-      id: "rhythm",
-      text: `Foram ${formatNumber(posts)} posts, contra ${formatNumber(previousPosts)} no período anterior.`,
-      tone: HighlightTone.Neutral,
-      importance: Importance.Low,
-    });
-  }
-
-  return found
-    .filter((item): item is Highlight => item !== null)
-    .sort((left, right) => left.importance - right.importance)
-    .slice(0, 5);
 };
 
 export const summarySentence = (overview: Overview, periodLabel: string): string | null => {
-  const gain = followerGain(overview.totals[MetricKey.FollowersTotal]);
-  const reach = deltaOf(
-    overview.totals[MetricKey.Reach]?.avg,
-    overview.previous_totals?.[MetricKey.Reach]?.avg,
-  );
+  const gain = relevantGain(overview);
+  const reach = compareTotals(overview, MetricKey.Reach, "avg");
   const parts: string[] = [];
-  if (gain !== undefined && gain !== 0) {
-    parts.push(`${gain > 0 ? "ganhou" : "perdeu"} ${formatNumber(Math.abs(gain))} seguidores`);
+  if (gain !== undefined) {
+    const verb = gain > 0 ? "ganhou" : "perdeu";
+    parts.push(`o perfil ${verb} ${formatNumber(Math.abs(gain))} seguidores`);
   }
-  if (reach.percent !== null && reach.trend !== Trend.Flat) {
-    parts.push(
-      `${reach.trend === Trend.Up ? "o alcance cresceu" : "o alcance caiu"} ${percentText(reach.percent)}`,
-    );
+  if (changed(reach) && reach.percent !== null) {
+    const verb = reach.trend === Trend.Up ? "subiu" : "caiu";
+    parts.push(`o alcance médio por dia ${verb} ${percentText(reach.percent)}`);
   }
   if (parts.length === 0) return null;
-  return `${periodLabel}, o perfil ${parts.join(" e ")}.`;
+  return `${periodLabel}, ${parts.join(" e ")}.`;
 };

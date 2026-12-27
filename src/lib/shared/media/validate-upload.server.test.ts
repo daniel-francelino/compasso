@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { validateUploadedVersion } from "@/lib/shared/media/validate-upload.server";
+import {
+  validatePublishCopy,
+  validateUploadedVersion,
+} from "@/lib/shared/media/validate-upload.server";
 import type { ServerStorage } from "@/lib/shared/storage/types";
 
 const ascii = (text: string) => [...text].map((char) => char.charCodeAt(0));
@@ -47,6 +50,7 @@ const fakeStorage = (
   sha256: async () => checksum,
   list: async () => ({ objects: [], truncated: false }),
   remove: async () => ({ ok: true }),
+  copy: async () => ({ ok: true }),
   copyToPublic: async () => ({ ok: true }),
   removePublic: async () => ({ ok: true }),
 });
@@ -201,5 +205,68 @@ describe("validateUploadedVersion", () => {
       imageVersion(original),
     );
     expect(result).toEqual({ ok: false, code: "storage_unavailable" });
+  });
+});
+
+const jpeg = (width: number, height: number) =>
+  new Uint8Array([
+    0xff,
+    0xd8,
+    0xff,
+    0xc0,
+    0,
+    11,
+    8,
+    height >> 8,
+    height & 255,
+    width >> 8,
+    width & 255,
+    1,
+    1,
+    0x11,
+    0,
+    0xff,
+    0xd9,
+  ]);
+
+describe("validatePublishCopy", () => {
+  const spec = { width: 2160, height: 2700, maxWidth: 1440, maxBytes: 1000 };
+  const check = (bytes: Uint8Array, contentType = "image/jpeg", patch = {}) =>
+    validatePublishCopy(fakeStorage({ copy: bytes }, undefined, contentType), "copy", {
+      ...spec,
+      ...patch,
+    });
+
+  it("accepts a smaller JPEG with the shape of the original", async () => {
+    const copy = jpeg(1440, 1800);
+    expect(await check(copy)).toEqual({ ok: true, bytes: copy.length });
+  });
+
+  it("accepts a copy rotated by the camera orientation", async () => {
+    expect((await check(jpeg(1440, 1152))).ok).toBe(true);
+  });
+
+  it.each([
+    ["a PNG declared as JPEG", png(1440, 1800), "image/jpeg"],
+    ["another content type", jpeg(1440, 1800), "image/png"],
+    ["a copy wider than the limit", jpeg(1600, 2000), "image/jpeg"],
+    ["a copy of another picture", jpeg(1440, 1440), "image/jpeg"],
+  ])("refuses %s", async (_case, bytes, contentType) => {
+    expect(await check(bytes, contentType)).toEqual({ ok: false, code: "upload_content_mismatch" });
+  });
+
+  it("refuses a copy above the size limit", async () => {
+    const copy = jpeg(1440, 1800);
+    expect(await check(copy, "image/jpeg", { maxBytes: copy.length - 1 })).toEqual({
+      ok: false,
+      code: "upload_size_mismatch",
+    });
+  });
+
+  it("tells that the copy never arrived", async () => {
+    expect(await validatePublishCopy(fakeStorage({}), "copy", spec)).toEqual({
+      ok: false,
+      code: "upload_not_received",
+    });
   });
 });

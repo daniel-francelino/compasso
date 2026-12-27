@@ -114,3 +114,40 @@ export const validateUploadedVersion = async (
   if (checksum === null) return failure("storage_unavailable");
   return { ok: true, checksum, ...original, derivativeBytes: total };
 };
+
+const RATIO_DRIFT = 0.01;
+
+export type PublishCopySpec = {
+  width: number | null;
+  height: number | null;
+  maxWidth: number;
+  maxBytes: number;
+};
+
+const sameShape = (copy: { width: number; height: number }, original: PublishCopySpec): boolean => {
+  if (original.width === null || original.height === null) return true;
+  const ratio = copy.width / copy.height;
+  return [original.width / original.height, original.height / original.width].some(
+    (expected) => Math.abs(ratio - expected) / expected <= RATIO_DRIFT,
+  );
+};
+
+export const validatePublishCopy = async (
+  storage: ServerStorage,
+  key: string,
+  spec: PublishCopySpec,
+): Promise<{ ok: true; bytes: number } | { ok: false; code: UploadFailureCode }> => {
+  const info = await storage.stat(key);
+  if (info === null) return failure("upload_not_received");
+  if (info.size <= 0 || info.size > spec.maxBytes) return failure("upload_size_mismatch");
+  if ((info.contentType ?? "").toLowerCase() !== "image/jpeg") {
+    return failure("upload_content_mismatch");
+  }
+  const head = await storage.readRange(key, 0, Math.min(HEAD_BYTES, info.size - 1));
+  const image = head === null ? null : inspectImage(head);
+  if (image === null || image.mime !== "image/jpeg") return failure("upload_content_mismatch");
+  if (image.width > spec.maxWidth || !sameShape(image, spec)) {
+    return failure("upload_content_mismatch");
+  }
+  return { ok: true, bytes: info.size };
+};

@@ -14,7 +14,7 @@ import {
   rescheduleProductionDeadline,
   rescheduleChannel,
 } from "@/lib/marketing/calendar/calendar.functions";
-import { resolveLocalTime } from "@/lib/shared/calendar/reschedule";
+import { needsNewApproval, resolveLocalTime } from "@/lib/shared/calendar/reschedule";
 import { EditorialStatus } from "@/lib/shared/enums";
 import { formatDateOnly, formatInZone } from "@/lib/shared/format";
 import { QueryKey } from "@/lib/shared/query-keys";
@@ -28,6 +28,7 @@ export type RescheduleTarget =
       brandTimezone: string;
       editorialStatus: EditorialStatus;
       currentAt: string | null;
+      currentTimezone: string | null;
       version: number;
       initialLocal?: string;
     }
@@ -39,11 +40,6 @@ export type RescheduleTarget =
       version: number;
       initialDate?: string;
     };
-
-const NEEDS_NEW_APPROVAL: EditorialStatus[] = [
-  EditorialStatus.AwaitingApproval,
-  EditorialStatus.Approved,
-];
 
 const initialInstant = (target: RescheduleTarget): string | null => {
   if (target.kind !== "publication") return null;
@@ -69,8 +65,24 @@ export function RescheduleDialog({
   const refresh = () => queryClient.invalidateQueries({ queryKey: QueryKey.Calendar.all() });
   const publication = target.kind === "publication" ? target : null;
   const deadline = target.kind === "deadline" ? target : null;
+  const zoned = publication && {
+    plannedAt: publication.currentAt,
+    plannedTimezone: publication.currentTimezone,
+  };
+  const chosen = publication && { plannedAt, plannedTimezone: publication.brandTimezone };
   const resubmits =
-    publication !== null && NEEDS_NEW_APPROVAL.includes(publication.editorialStatus);
+    publication !== null &&
+    zoned !== null &&
+    chosen !== null &&
+    plannedAt !== null &&
+    needsNewApproval(publication.editorialStatus, zoned, chosen, publication.brandTimezone);
+  const keepsApproval =
+    publication !== null &&
+    plannedAt !== null &&
+    !resubmits &&
+    (publication.editorialStatus === EditorialStatus.Approved ||
+      publication.editorialStatus === EditorialStatus.AwaitingApproval);
+  const approved = publication?.editorialStatus === EditorialStatus.Approved;
   const inPast = plannedAt !== null && isInPast(plannedAt);
 
   return (
@@ -78,9 +90,9 @@ export function RescheduleDialog({
       open
       onOpenChange={onOpenChange}
       icon={CalendarClock}
-      title={publication ? "Alterar data de publicação" : "Alterar prazo de produção"}
+      title={publication ? "Alterar quando publicar" : "Alterar prazo de produção"}
       description={target.title}
-      submitLabel="Confirmar nova data"
+      submitLabel="Confirmar"
       busy={busy}
       form={{
         ref: formRef,
@@ -100,8 +112,8 @@ export function RescheduleDialog({
               (result) => {
                 toast.success(
                   result.resubmitted
-                    ? "Data alterada. Uma nova versão foi enviada para aprovação."
-                    : "Data alterada.",
+                    ? "“Quando publicar” alterado. Uma nova versão foi enviada para aprovação."
+                    : "“Quando publicar” alterado.",
                 );
                 void refresh();
                 onOpenChange(false);
@@ -127,17 +139,17 @@ export function RescheduleDialog({
         <>
           {publication.currentAt !== null ? (
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              Data atual: {formatInZone(publication.currentAt, publication.brandTimezone)}
+              Atual: {formatInZone(publication.currentAt, publication.brandTimezone)}
               <InfoTip label={`Fuso horário: ${publication.brandTimezone}`}>
                 Fuso horário: {publication.brandTimezone}
               </InfoTip>
             </p>
           ) : (
-            <p className="text-sm text-muted-foreground">Este conteúdo ainda não tem data.</p>
+            <p className="text-sm text-muted-foreground">Este conteúdo ainda não tem horário.</p>
           )}
           <DateTimeField
             id="reschedule-at"
-            label="Nova data"
+            label="Novo dia"
             value={plannedAt}
             timeZone={publication.brandTimezone}
             initialLocal={publication.initialLocal}
@@ -146,7 +158,7 @@ export function RescheduleDialog({
           />
           {plannedAt !== null ? (
             <p className="flex items-center gap-1.5 text-sm">
-              Nova data: <strong>{formatInZone(plannedAt, publication.brandTimezone)}</strong>
+              Novo: <strong>{formatInZone(plannedAt, publication.brandTimezone)}</strong>
               <InfoTip label={`Fuso horário: ${publication.brandTimezone}`}>
                 Fuso horário: {publication.brandTimezone}
               </InfoTip>
@@ -156,15 +168,26 @@ export function RescheduleDialog({
             <Alert>
               <TriangleAlert aria-hidden="true" className="size-4" />
               <AlertDescription>
-                Mudar a data de um conteúdo enviado cria uma nova versão e exige nova aprovação. A
-                aprovação pendente será substituída.
+                Mudar o dia cria uma nova versão e exige nova aprovação. A publicação automática
+                fica parada até o cliente aprovar.
               </AlertDescription>
             </Alert>
+          ) : null}
+          {keepsApproval ? (
+            <p className="text-sm text-muted-foreground">
+              {approved
+                ? "Só o horário muda: não é preciso nova aprovação."
+                : "Só o horário muda: o pedido de aprovação continua valendo."}
+            </p>
           ) : null}
           {inPast ? (
             <Alert>
               <TriangleAlert aria-hidden="true" className="size-4" />
-              <AlertDescription>A data escolhida já passou.</AlertDescription>
+              <AlertDescription>
+                {approved && keepsApproval
+                  ? "O horário escolhido já passou. Se a publicação for automática, ela sai em instantes quando o atraso for de até 6 horas; depois disso, falha."
+                  : "O horário escolhido já passou."}
+              </AlertDescription>
             </Alert>
           ) : null}
         </>

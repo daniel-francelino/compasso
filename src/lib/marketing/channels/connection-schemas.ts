@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ConnectionStatus } from "@/lib/shared/enums";
+import { ConnectionStatus, MetricKey, MetricsCollectionError } from "@/lib/shared/enums";
 
 export const brandIdSchema = z.object({ brandId: z.string().uuid() });
 
@@ -40,6 +40,7 @@ export const connectionRowSchema = z.object({
   last_refreshed_at: z.string().nullable(),
   last_error_code: z.string().nullable(),
   last_metrics_at: z.string().nullable(),
+  last_metrics_error: z.string().nullable().default(null),
   version: z.number().int(),
 });
 
@@ -57,6 +58,7 @@ export type ChannelConnection = {
   lastRefreshedAt: string | null;
   lastErrorCode: string | null;
   lastMetricsAt: string | null;
+  lastMetricsError: string | null;
   version: number;
 };
 
@@ -74,5 +76,42 @@ export const toConnection = (row: z.infer<typeof connectionRowSchema>): ChannelC
   lastRefreshedAt: row.last_refreshed_at,
   lastErrorCode: row.last_error_code,
   lastMetricsAt: row.last_metrics_at,
+  lastMetricsError: row.last_metrics_error,
   version: row.version,
 });
+
+const collectionMetricLabels: Record<MetricKey, string> = {
+  [MetricKey.FollowersTotal]: "Seguidores",
+  [MetricKey.Follows]: "Novos seguidores",
+  [MetricKey.Unfollows]: "Deixaram de seguir",
+  [MetricKey.Reach]: "Alcance",
+  [MetricKey.Views]: "Visualizações",
+  [MetricKey.ProfileViews]: "Visitas ao perfil",
+  [MetricKey.AccountsEngaged]: "Contas engajadas",
+  [MetricKey.Interactions]: "Interações",
+  [MetricKey.Likes]: "Curtidas",
+  [MetricKey.Comments]: "Comentários",
+  [MetricKey.Saves]: "Salvamentos",
+  [MetricKey.Shares]: "Compartilhamentos",
+  [MetricKey.ProfileLinkTaps]: "Toques no link do perfil",
+};
+
+export const collectionProblemText = (error: string | null): string | null => {
+  if (error === null) return null;
+  if (error === MetricsCollectionError.Unavailable) {
+    return "O Instagram não respondeu na última coleta. Vamos tentar de novo.";
+  }
+  if (error === MetricsCollectionError.Denied) {
+    return "Sem permissão para ler parte dos dados. Reconecte o Instagram e aceite todas as permissões.";
+  }
+  if (error === MetricsCollectionError.Storage) {
+    return "Não foi possível salvar parte dos dados da última coleta. Vamos tentar de novo.";
+  }
+  const [kind, list = ""] = error.split(":");
+  if (kind !== MetricsCollectionError.Refused) return null;
+  const names = Object.values(MetricKey)
+    .filter((key) => list.split(",").includes(key))
+    .map((key) => collectionMetricLabels[key]);
+  if (names.length === 0) return null;
+  return `Métricas que o Instagram não entregou: ${names.join(", ")}.`;
+};

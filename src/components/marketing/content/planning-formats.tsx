@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 import { formatIcons } from "@/components/shared/content/format-icons";
 import type { ContentDraft, DraftRow } from "@/hooks/marketing/use-content-draft";
 import type { ChannelRow } from "@/lib/marketing/channels/channels.functions";
+import type { WhenToPublish } from "@/hooks/marketing/use-when-to-publish";
 import type { ContentFormat } from "@/lib/shared/enums";
 import { platformFormats } from "@/lib/shared/editorial/editorial";
 import { contentFormatLabels, platformLabels } from "@/lib/shared/labels";
@@ -9,25 +10,31 @@ import { cn } from "@/lib/shared/utils";
 
 const MAX_CHANNEL_ROWS = 20;
 
-const newRow = (draft: ContentDraft, source: DraftRow, format: ContentFormat): DraftRow => ({
+const newRow = (
+  draft: ContentDraft,
+  schedule: WhenToPublish,
+  source: DraftRow,
+  format: ContentFormat,
+): DraftRow => ({
   key: draft.nextKey(),
   id: undefined,
   channelId: source.channelId,
   format,
   caption: "",
-  plannedAt: source.plannedAt,
-  plannedTimezone: source.plannedTimezone,
+  ...schedule.timeForNewRow(),
   published: false,
   version: undefined,
 });
 
 export function PlanningFormats({
   draft,
+  schedule,
   channels,
   disabled,
   errors,
 }: {
   draft: ContentDraft;
+  schedule: WhenToPublish;
   channels: ChannelRow[];
   disabled: boolean;
   errors: Record<string, string>;
@@ -51,8 +58,7 @@ export function PlanningFormats({
           const isSelected = selectedFormats.has(format);
           if (disabled || (isSelected && lockedFormats.has(format))) return;
           if (isSelected) {
-            draft.set(
-              "rows",
+            schedule.setRows(
               rows.filter((row) => row.channelId !== channelId || row.format !== format),
             );
             return;
@@ -60,7 +66,7 @@ export function PlanningFormats({
           if (rows.length >= MAX_CHANNEL_ROWS) return;
           const source = channelRows[0];
           if (source === undefined) return;
-          draft.set("rows", [...rows, newRow(draft, source, format)]);
+          schedule.setRows([...rows, newRow(draft, schedule, source, format)]);
         };
 
         return (

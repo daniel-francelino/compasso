@@ -7,13 +7,14 @@ import { Label } from "lost-ui/ui/label";
 import type { ContentDraft, DraftRow } from "@/hooks/marketing/use-content-draft";
 import type { ChannelRow } from "@/lib/marketing/channels/channels.functions";
 import { formatIcons } from "@/components/shared/content/format-icons";
-import { publishDayOfSingleRow } from "@/lib/marketing/content/publish-date";
+import type { WhenToPublish } from "@/hooks/marketing/use-when-to-publish";
+import { formatInZone } from "@/lib/shared/format";
 import { contentFormatLabels, platformLabels } from "@/lib/shared/labels";
 
 export function ChannelRowsSection({
   draft,
   channels,
-  brandTimezone,
+  schedule,
   disabled,
   errors,
   canPublish,
@@ -23,7 +24,7 @@ export function ChannelRowsSection({
 }: {
   draft: ContentDraft;
   channels: ChannelRow[];
-  brandTimezone: string;
+  schedule: WhenToPublish;
   disabled: boolean;
   errors: Record<string, string>;
   canPublish: boolean;
@@ -35,13 +36,10 @@ export function ChannelRowsSection({
   const channelOf = (id: string) => channels.find((channel) => channel.id === id);
   const channelIds = [...new Set(rows.map((row) => row.channelId))];
 
-  const update = (key: string, patch: Partial<DraftRow>) => {
-    const next = rows.map((row) => (row.key === key ? { ...row, ...patch } : row));
-    draft.set("rows", next);
-    if (patch.plannedAt === undefined) return;
-    const day = publishDayOfSingleRow(next, brandTimezone);
-    if (day !== null) draft.set("publishDate", day);
-  };
+  const { zone, perChannel } = schedule;
+
+  const update = (key: string, patch: Partial<DraftRow>) =>
+    schedule.setRows(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
 
   const addAfter = (source: DraftRow) => {
     const index = rows.findIndex((row) => row.key === source.key);
@@ -51,18 +49,18 @@ export function ChannelRowsSection({
       channelId: source.channelId,
       format: source.format,
       caption: "",
-      plannedAt: null,
-      plannedTimezone: null,
+      ...schedule.timeForNewRow(),
       published: false,
       version: undefined,
     };
-    draft.set("rows", [...rows.slice(0, index + 1), copy, ...rows.slice(index + 1)]);
+    schedule.setRows([...rows.slice(0, index + 1), copy, ...rows.slice(index + 1)]);
+    schedule.setPerChannel(true);
   };
 
   if (rows.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        Escolha ao menos um canal para definir o formato e a data de cada publicação.
+        Escolha ao menos um canal para definir o formato de cada publicação.
       </p>
     );
   }
@@ -113,21 +111,30 @@ export function ChannelRowsSection({
                         <span>{contentFormatLabels[row.format]}</span>
                       </div>
                     </div>
-                    <DateTimeField
-                      id={`row-planned-${row.key}`}
-                      label="Data"
-                      value={row.plannedAt}
-                      timeZone={row.plannedTimezone ?? brandTimezone}
-                      disabled={rowDisabled}
-                      onValueChange={(value) =>
-                        update(row.key, {
-                          plannedAt: value,
-                          plannedTimezone:
-                            value === null ? null : (row.plannedTimezone ?? brandTimezone),
-                        })
-                      }
-                      error={errors[`channels.${index}.plannedAt`]}
-                    />
+                    {perChannel && !row.published ? (
+                      <DateTimeField
+                        id={`row-planned-${row.key}`}
+                        label="Dia"
+                        value={row.plannedAt}
+                        timeZone={row.plannedTimezone ?? zone}
+                        disabled={rowDisabled}
+                        onValueChange={(value) =>
+                          update(row.key, {
+                            plannedAt: value,
+                            plannedTimezone: value === null ? null : (row.plannedTimezone ?? zone),
+                          })
+                        }
+                        error={errors[`channels.${index}.plannedAt`]}
+                      />
+                    ) : (
+                      <p className="pt-7 text-sm text-muted-foreground">
+                        {row.published && row.plannedAt
+                          ? formatInZone(row.plannedAt, row.plannedTimezone ?? zone, {
+                              includeZone: true,
+                            })
+                          : "Segue o “Quando publicar” acima."}
+                      </p>
+                    )}
                     <div className="flex items-center gap-1 pt-6">
                       {row.published ? (
                         <span className="text-xs text-muted-foreground">Publicado</span>
@@ -153,10 +160,7 @@ export function ChannelRowsSection({
                           icon={Trash2}
                           destructive
                           onClick={() =>
-                            draft.set(
-                              "rows",
-                              rows.filter((other) => other.key !== row.key),
-                            )
+                            schedule.setRows(rows.filter((other) => other.key !== row.key))
                           }
                         />
                       ) : null}

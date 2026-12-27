@@ -36,6 +36,8 @@ export type PortalChannel = {
   caption: string | null;
   plannedAt: string | null;
   plannedTimezone: string | null;
+  publishedAt: string | null;
+  publishedUrl: string | null;
 };
 
 export type PortalRequest = {

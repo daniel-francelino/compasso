@@ -27,7 +27,8 @@
 | Duplicate content | Duplicar conteúdo | Creates a copy named "Cópia de …" without dates |
 | Briefing | Briefing | Title of the large card of the "Planejamento" step (types, publication date, "Briefing"); the old "Briefing" step and its guided fields were removed on 2026-10-28 |
 | Content type | Tipo de conteúdo / Tipos | Multi-select of the planning card, chips in the list, catalog screen "Tipos de conteúdo" in the settings; actions "Novo tipo", "Novo tipo de conteúdo" (icon button beside the multi-select, opens a side sheet), "Arquivar", "Reativar" |
-| Publication date | Data de publicação | Date of the planning card that the publication rows inherit; the first column of the content list is "Data" |
+| When it is published | "Quando publicar" | The only date concept of a content: day and time, with the zone. "Data de publicação" no longer exists. It is also the first column of the content list and the title of the editor card |
+| Own time per channel | "Horários diferentes por canal" | Switch under "Quando publicar"; off means every channel uses the same day and time |
 | Planning reference files | Referências | Files of the planning step (label of the file list); the art files of the "Conteúdo" step stay "Arquivos" |
 | Planning summary | Briefing | Rich text of the planning card that the client approves |
 | Site / page / section | Site / Página / Seção | Menu of the space: "Páginas", "Serviços", "Depoimentos", "Portfólio", "Mensagens", "Menu e rodapé", "Configurações", "SEO", "Redirecionamentos", "Publicações" |
@@ -38,7 +39,7 @@
 | Editorial status | Em planejamento, Em produção, Em aprovação, Alterações solicitadas, Aprovado, Publicado, Cancelado | The seven statuses of a content since 2026-10-30; "Rascunho", "Em revisão interna", "Planejamento em aprovação" and the other plan statuses no longer exist |
 | Change the date | Alterar data… | Opens the confirmation dialog; confirm with "Confirmar nova data" |
 | Deadline (production / approval) | Prazo de produção / Prazo de aprovação | |
-| Planned date | Data prevista | "Planejada" for the status |
+| Planned channel row | Planejada / Não planejada | Publication status only; the date itself is always "Quando publicar" |
 | Manual publication | Publicação manual | Button: "Registrar publicação" |
 | Media Library | Biblioteca de Mídia | Menu: "Biblioteca" |
 | File / version | Arquivo / Versão | |
@@ -97,7 +98,7 @@ Use the **verb + object** form for primary buttons; short verbs in row menus. On
 | Reopen | "Reabrir" |
 | Move between statuses | drag the card on the board (no menu since 2026-10-30), "Iniciar produção", "Enviar para revisão interna", "Retomar produção" |
 | Add a publication to a channel | "Adicionar publicação" |
-| Publication schedule (editor card) | "Programação das publicações"; date field "Selecionar data", time field "Selecionar hora" with its own label "Hora" |
+| Publication schedule (editor card) | "Quando publicar"; date field "Selecionar data", time field "Selecionar hora" with its own label "Hora" |
 | Convert a note | "Converter em conteúdo" |
 | Calendar event / shoot / meeting | "Evento" / "Captação" / "Reunião" |
 | Share an event with the client | "Visível para o cliente" |
@@ -160,12 +161,35 @@ Use the **verb + object** form for primary buttons; short verbs in row menus. On
 |---|---|---|
 | Conectar ao Instagram / Reconectar / Desconectar / Testar conexão | Channel connection panel | Authorize, renew, remove or check the account link |
 | Não informado pelo Instagram / Não informadas pelo Instagram | Connection panel | Meta did not say when the access expires / which permissions were granted |
-| Publicar automaticamente | Connection panel (default) and content (per channel row) | The post goes out by itself at the planned time, after approval |
-| Publicando agora / Falhou / Tentar de novo / Publicar agora | Content, channel rows | State and actions of an automatic publication |
+| Publicar automaticamente | Content (per channel row); the channel default is hidden until something applies it | The post goes out by itself at the planned time, after approval |
+| Aguardando aprovação / Aguardando horário / Publicando / Publicado / Publicado manualmente / Falhou / Precisa de atenção / Cancelado | Content, publishing block | State of one publication (text and icon) |
+| Publicar agora / Tentar novamente / Conectar o Instagram / Reconectar o Instagram / Ver no Instagram / Registrar publicação / Alterar quando publicar… | Content, publishing block | Next action of a publication; "Publicar agora" and "Tentar novamente" ask for confirmation |
+| Stories são publicados sem legenda. | Content editor, send dialog, approval screen | Shown when an Instagram row is a story |
+| Preparando as imagens para o Instagram… / Não foi possível preparar uma imagem. / Tentar novamente | Same screens | JPEG copy of an original that Instagram does not receive |
+| Conferir no Instagram / Trocar o arquivo / Escolher novo horário | Content, publishing block | Guidance for a failure that needs a person |
 | Publicado automaticamente | Content, calendar | A row published by the integration |
 | Coletar métricas | Connection panel | Keep the account and post history for the metrics screen |
 | Métricas / Análise / Relatórios | Brand tabs | The analysis screen and the reports list |
-| Seguidores, Alcance médio por dia, Visualizações, Interações, Visitas ao perfil, Posts publicados | Metric tiles | See [../modules/metrics.md](../modules/metrics.md) section 9 for the plain explanation |
+| Visualizações, Alcance médio por dia, Seguidores, Interações | The four headline tiles | Each with one explanation: "Quantas vezes seu conteúdo foi visto", "Quantas pessoas diferentes viram seu conteúdo", "Pessoas que acompanham o perfil", "Curtidas, comentários, salvamentos e compartilhamentos" |
+| Visitas ao perfil, Posts publicados | "Comparação do período" table | Team only |
+| Comparação do período / Indicador / Atual / Anterior / Mudança / Dias com dados | Analysis screen | The team table behind the tiles |
+| Sem dados | Metric tiles and table | No measurement; never shown as zero |
+| Dados de X dos Y dias / Dados a partir de dd/mm/aaaa / Última coleta em… / Dados parciais: o Instagram ainda está atualizando os últimos dias. | Data health line | What the numbers cover |
+| Ainda medindo | Best posts | Post younger than 7 days, listed without a position |
+| Resultado típico do período / acima do típico / perto do típico / abaixo do típico | Best posts | Comparison with the median of the measured posts |
+| O que fazer a seguir | Analysis screen | Up to three tests suggested by fixed rules |
+| Resumo em uma frase / Usar sugestões / Voltar ao texto automático | Report builder | Edit the generated text and next steps |
+| Próximos passos | Report | Up to three items written by the manager |
+| O que ainda não dá para ver | Report | Missing days and comparisons that are not possible |
+| O que aconteceu e o que fazer / Preparando as frases… / Texto editado: confira se ele ainda vale para o período escolhido. | Report builder | The section of editable text |
+| Sem alcance em… / A última coleta ficou incompleta. Veja o motivo no painel do canal. | Analysis screen | Gaps of the period and a partial collection |
+| Estamos coletando os primeiros dados. Volte em um dia. / Conecte o Instagram desta marca para ver os resultados | Analysis screen | Empty states |
+| O que melhorou / O que caiu / Outros destaques | Metrics, highlights | Sentences from the fixed rules, at most three in each group |
+| Ainda não dá para comparar | Metric tiles and highlights | One of the periods has data for less than 80% of its days |
+| Publicado pelo Aura Creative / Publicado fora do Aura Creative | Best posts | Origin of a post; the content title is shown when it exists |
+| Poucos posts para comparar | Formats, day and time | Fewer than 8 posts of 7 days or more, or fewer than 3 per group |
+| Mediana | Formats, day and time | The typical result: half of the posts did better, half worse |
+| O Instagram não respondeu na última coleta / Sem permissão para ler parte dos dados / Métricas que o Instagram não entregou | Connection panel | Why the last collection was incomplete |
 | Criar relatório / Publicar para o cliente / Corrigir / Retirar | Reports | Build, send, create a new version of, or hide a report |
 | Resultados | Client portal menu | The published reports of the brand |
 | Marca (de métricas) | Metrics | A dated note on the charts (campaign, viral post…); not the same as "Marca" (brand) |

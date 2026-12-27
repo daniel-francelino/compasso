@@ -140,6 +140,17 @@ export const r2ServerStorage = (config: R2Config): ServerStorage => {
       return { objects, truncated: true };
     },
 
+    async copy(fromKey, toKey) {
+      const response = await client.fetch(urlOf(toKey).toString(), {
+        method: "PUT",
+        headers: { "x-amz-copy-source": `/${config.bucket}/${encodeKey(fromKey)}` },
+      });
+      const body = response.ok ? await response.text() : "";
+      if (response.ok && !body.includes("<Error>")) return { ok: true };
+      logError("storage: copy failed", response.status);
+      return { ok: false, message: "Não foi possível copiar o arquivo no armazenamento." };
+    },
+
     async copyToPublic(fromKey, toKey) {
       if (config.publicBucket === undefined) return noPublicBucket;
       const response = await client.fetch(publicUrlOf(toKey).toString(), {

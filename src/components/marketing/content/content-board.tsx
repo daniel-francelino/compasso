@@ -11,8 +11,8 @@ import { CalendarClock, GripVertical, RotateCw, TriangleAlert } from "lucide-rea
 import { useState } from "react";
 import { toast } from "sonner";
 import { Empty } from "lost-ui/data/empty";
-import { InfoTip } from "@/components/shared/admin/info-tip";
 import { ChannelLogos } from "@/components/marketing/content/channel-logos";
+import { PublishTime } from "@/components/marketing/content/publish-time-cell";
 import { SectionCard } from "@/components/shared/admin/section-card";
 import { EditorialStatusBadge } from "@/components/shared/content/status-badges";
 import { Badge } from "lost-ui/ui/badge";
@@ -29,7 +29,6 @@ import { can } from "@/lib/shared/auth/permissions";
 import { useAuth } from "@/lib/shared/auth/use-auth";
 import { DirectMoves } from "@/lib/shared/editorial/editorial";
 import { EditorialStatus } from "@/lib/shared/enums";
-import { formatInZone } from "@/lib/shared/format";
 import { contentFormatLabels, editorialStatusLabels } from "@/lib/shared/labels";
 import { QueryKey } from "@/lib/shared/query-keys";
 import { unwrapResult } from "@/lib/shared/result-client";
@@ -47,20 +46,10 @@ const REFUSED: Partial<Record<EditorialStatus, string>> = {
   [EditorialStatus.Cancelled]: "Para cancelar, abra o conteúdo e use “Cancelar”.",
 };
 
-const nextPlanned = (card: BoardCard): { at: string; timeZone: string } | null => {
-  const planned = card.channels
-    .filter((channel) => channel.plannedAt !== null && channel.plannedTimezone !== null)
-    .sort((a, b) => (a.plannedAt ?? "").localeCompare(b.plannedAt ?? ""))[0];
-  return planned?.plannedAt && planned.plannedTimezone
-    ? { at: planned.plannedAt, timeZone: planned.plannedTimezone }
-    : null;
-};
-
 const canMoveTo = (card: BoardCard | null, to: EditorialStatus): boolean =>
   card !== null && DirectMoves[card.editorialStatus].includes(to);
 
 function CardBody({ card, onOpen }: { card: BoardCard; onOpen?: (id: string) => void }) {
-  const planned = nextPlanned(card);
   return (
     <div className="space-y-3">
       <button
@@ -80,16 +69,11 @@ function CardBody({ card, onOpen }: { card: BoardCard; onOpen?: (id: string) => 
       </div>
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
-        {planned ? (
-          <>
-            {formatInZone(planned.at, planned.timeZone)}
-            <InfoTip label={`Fuso horário: ${planned.timeZone}`}>
-              Fuso horário: {planned.timeZone}
-            </InfoTip>
-          </>
-        ) : (
-          "Sem data prevista"
-        )}
+        <PublishTime
+          channels={card.channels}
+          publishDate={card.publishDate}
+          empty="Sem data definida"
+        />
       </p>
     </div>
   );

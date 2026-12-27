@@ -241,17 +241,17 @@ Triggers: `brand_members.kind` must equal `profiles.kind` of the user; the last 
 
 ## 4b. Channel connections, publishing and metrics
 
-Migrations `20261026100000_channel_connections.sql`, `20261026100100_instagram_publishing.sql`, `20261026100200_metrics.sql`, `20261227100000_channel_connection_unified_login.sql`, `20261227110000_channel_connection_review_fixes.sql`. Rules: [../modules/instagram-publishing.md](../modules/instagram-publishing.md), [../modules/metrics.md](../modules/metrics.md).
+Migrations `20261026100000_channel_connections.sql`, `20261026100100_instagram_publishing.sql`, `20261026100200_metrics.sql`, `20261227100000_channel_connection_unified_login.sql`, `20261227110000_channel_connection_review_fixes.sql`, `20261229100000_publishing_tick_safety.sql`, `20261229110000_metrics_correct_aggregates.sql`, `20261229120000_metrics_comparison_posts.sql`, `20261229130000_metrics_collection_catchup.sql`, `20261230130000_metrics_posts_median.sql`, `20261230140000_metrics_report_sentences.sql`. Rules: [../modules/instagram-publishing.md](../modules/instagram-publishing.md), [../modules/metrics.md](../modules/metrics.md).
 
-**`channel_connections`** — one row per connected channel (`unique (channel_id)`, composite foreign key `(channel_id, brand_id)`, `unique (provider, external_account_id)`): `provider` (`instagram`), `external_account_id`, `username`, `display_name`, `account_type`, `followers_count`, **`token_encrypted`** (AES-256-GCM from the server, key `CHANNEL_TOKEN_KEY`; the only secret allowed in the database, DATA-15), `token_expires_at` (nullable: null = the token does not expire), `scopes text[]` (empty = Meta did not inform them), `status` (`ConnectionStatus`), `auto_publish_default`, `collect_metrics`, `connected_by`, `connected_at`, `last_refreshed_at`, `last_error_code`, `last_metrics_at`, `last_metrics_attempt_at` (orders the collection queue), `version`. RLS enabled with **no policy**; `revoke all` from `anon` and `authenticated`.
+**`channel_connections`** — one row per connected channel (`unique (channel_id)`, composite foreign key `(channel_id, brand_id)`, `unique (provider, external_account_id)`): `provider` (`instagram`), `external_account_id`, `username`, `display_name`, `account_type`, `followers_count`, **`token_encrypted`** (AES-256-GCM from the server, key `CHANNEL_TOKEN_KEY`; the only secret allowed in the database, DATA-15), `token_expires_at` (nullable: null = the token does not expire), `scopes text[]` (empty = Meta did not inform them), `status` (`ConnectionStatus`), `auto_publish_default`, `collect_metrics`, `connected_by`, `connected_at`, `last_refreshed_at`, `last_error_code`, `last_metrics_at`, `last_metrics_attempt_at` (orders the collection queue and claims a channel for 10 minutes), `last_metrics_error` (null, `unavailable`, `denied`, `storage` or `refused:<MetricKey,…>`; never Meta text), `version`. RLS enabled with **no policy**; `revoke all` from `anon` and `authenticated`.
 
 **`content_channels`** (new columns): `publish_mode` (`manual` default), `auto_publish_state` (null, `publishing`, `failed`), `published_via` (null or `instagram_api`), `external_media_id`, `publish_retry_at`, `attempt_count`, `last_error_code`. `publication_status = 'published_manually'` means "recorded as published"; `published_via` tells how.
 
-**`publish_attempts`** — `channel_row_id`, `brand_id`, `attempt_no` (unique with the row), `container_id`, `status` (`PublishAttemptStatus`), `error_code`, `provider_error` (≤ 200 characters, never shown to the client), `media_id`, timestamps. Written only by service functions; rows are never deleted.
+**`publish_attempts`** — `channel_row_id`, `brand_id`, `attempt_no` (unique with the row), `container_id`, `child_container_ids` (`text[]`, the items of a carousel that has a video, saved before the carousel container exists), `status` (`PublishAttemptStatus`), `error_code`, `provider_error` (≤ 200 characters, never shown to the client), `media_id`, `leased_until` (the run working on an open attempt holds it until then), timestamps. Written only by service functions; rows are never deleted.
 
 **`channel_metric_daily`** (`channel_id`, `metric`, `day` primary key; `value numeric ≥ 0`; `MetricKey`), **`channel_audience_snapshot`** (`channel_id`, `captured_on`, `dimension`; `breakdown jsonb`), **`channel_media_index`** (post catalogue per channel: `external_media_id`, `permalink`, `media_type`, `product_type`, `posted_at`, `caption_excerpt`, `content_channel_id` when the post was made by Aura Creative), **`content_channel_metrics`** (`media_index_id`, `age_bucket`, `metrics jsonb`, one row per post and age bucket, never overwritten). Absent data is stored as no row, never as zero.
 
-**`metric_marks`** (`brand_id`, `channel_id`, `kind`, `label`, `starts_on`, `ends_on`, `content_item_id`, `version`) and **`metric_reports`** (`brand_id`, `channel_id`, `period_start`, `period_end`, `compare_mode`, `title`, `message`, `next_steps`, `blocks`, `snapshot`, `status`, `version`, `previous_report_id`, `published_by`, `published_at`, `withdrawn_at`). A published report is immutable except for the withdrawal (trigger `metric_reports_guard`); `snapshot` is null only while `draft`.
+**`metric_marks`** (`brand_id`, `channel_id`, `kind`, `label`, `starts_on`, `ends_on`, `content_item_id`, `version`) and **`metric_reports`** (`brand_id`, `channel_id`, `period_start`, `period_end`, `compare_mode`, `title`, `message`, `next_steps`, `sentences` (`jsonb`, null = generated text), `blocks`, `snapshot`, `status`, `version`, `previous_report_id`, `published_by`, `published_at`, `withdrawn_at`). A published report is immutable except for the withdrawal (trigger `metric_reports_guard`); `snapshot` is null only while `draft`.
 
 ## 4c. Client feedback
 
@@ -280,7 +280,7 @@ create table content_items (
   assignee_id uuid references profiles(id),
   tags text[] not null default '{}',
   production_due_date date,
-  publish_date date,
+  publish_date date, -- derived: earliest local day of the non-cancelled channel rows with a date; kept as sent (or as stored) when no channel row has a date (`20261231120000`)
   caption jsonb,
   call_to_action text,
   working_media jsonb not null default '[]',
@@ -467,6 +467,10 @@ create index on calendar_notes (brand_id, note_date) where archived_at is null;
 -- a repeating note lasts one day. The portal reads shared notes only through portal_list_calendar.
 ```
 
+Derived publish day (2026-12-27, `20261230100000`): a `before insert or update` trigger on `content_items` and an `after` trigger on `content_channels` keep `publish_date` equal to `content_publish_day(...)`.
+
+From `20261231120000` rows without a date never erase the day: the helper falls back to the value being written. The one-time backfill of `20261230100000` still empties `publish_date` of contents whose rows have no date.
+
 Triggers: `content_revisions`, `content_revision_media`, `approval_decisions` → refuse `update` and `delete`; `content_items` → a change of brand and any editorial transition outside the map of [enums.md](enums.md) are refused; `content_channels` → a change of brand or content is refused; `approval_requests` → block `status` changes except through the functions; `comments` → `deleted_at` is the only mutable column and only by the author (audited).
 
 Implemented in `20261018100900_content.sql`, `…100910_content_functions.sql`, `…100920_portal_functions.sql` and, for the single-aggregate refactor of 2026-10-19, `20261019130000_content_single_aggregate.sql`, `…130010_content_single_aggregate_functions.sql`, `…130020_calendar_notes.sql` and `…130030_content_single_aggregate_portal.sql` (the first migrations created `content_variants`; the refactor converted it into `content_channels`, moved the caption, files and editorial status up to `content_items` and renamed the `variant_id` columns to `item_id`). Notes:
@@ -511,6 +515,8 @@ create table media_versions (
   mime_type text not null,
   size_bytes bigint not null check (size_bytes > 0),
   derivative_bytes bigint not null default 0,
+  publish_key text,
+  publish_bytes int not null default 0,
   width int, height int, duration_ms int,
   checksum text,
   status text not null default 'pending' check (status in ('pending','processing','available','failed')),
@@ -523,6 +529,10 @@ create table media_versions (
   created_at timestamptz not null default now(),
   unique (asset_id, version_no)
 
+  -- publish_key, publish_bytes (20261228120000): JPEG copy sent to Instagram, key `<storage_key>-publish`;
+  -- ready when publish_bytes > 0; publish_bytes is also inside derivative_bytes (quota)
+  -- publish_confirmed_at (20261231130000): when the locked copy was confirmed. Confirmation is service-role only and
+  -- moves publish_key to `<storage_key>-publish-<uuid>`, a key that never had an upload URL
   -- publication clean-up (20261020140000): purge_requested_at, purge_keep_preview, original_purged_at);
 alter table media_assets add foreign key (current_version_id) references media_versions(id);
 alter table organizations add foreign key (logo_media_version_id) references media_versions(id);

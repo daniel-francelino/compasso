@@ -1,9 +1,11 @@
-import { moveToDay, resolveLocalTime } from "@/lib/shared/calendar/reschedule";
-import { instantToLocalInput, toIso } from "@/lib/shared/dates";
+import { localDayOf, resolveLocalTime } from "@/lib/shared/calendar/reschedule";
+import { toIso, toMs } from "@/lib/shared/dates";
 
 export const DEFAULT_PUBLISH_HOUR = "09:00";
 
-type RowDates = { plannedAt: string | null; plannedTimezone: string | null; published: boolean };
+export type RowTime = { plannedAt: string | null; plannedTimezone: string | null };
+
+type RowDates = RowTime & { published: boolean };
 
 export const plannedOnDay = (day: string | null, zone: string): string | null => {
   if (day === null) return null;
@@ -11,38 +13,41 @@ export const plannedOnDay = (day: string | null, zone: string): string | null =>
   return resolved.ok ? toIso(resolved.instant) : null;
 };
 
-const localDayOf = (instant: string, zone: string): string =>
-  instantToLocalInput(instant, zone).slice(0, 10);
-
-export const followPublishDate = <T extends RowDates>(
-  rows: T[],
-  previous: string | null,
-  next: string | null,
-  zone: string,
-): T[] => {
-  if (next === null) return rows;
-  const single = rows.length === 1;
-  return rows.map((row) => {
-    if (row.published) return row;
-    if (row.plannedAt === null) {
-      const plannedAt = plannedOnDay(next, zone);
-      return plannedAt === null ? row : { ...row, plannedAt, plannedTimezone: zone };
-    }
-    const rowZone = row.plannedTimezone ?? zone;
-    if (!single && (previous === null || localDayOf(row.plannedAt, rowZone) !== previous)) {
-      return row;
-    }
-    const moved = moveToDay(row.plannedAt, next, rowZone);
-    return moved.ok ? { ...row, plannedAt: toIso(moved.instant) } : row;
-  });
+export const earliestTimeOf = (rows: RowTime[]): RowTime | null => {
+  const [first] = rows
+    .filter((row) => row.plannedAt !== null)
+    .sort((a, b) => toMs(a.plannedAt ?? "") - toMs(b.plannedAt ?? ""));
+  return first === undefined
+    ? null
+    : { plannedAt: first.plannedAt, plannedTimezone: first.plannedTimezone };
 };
 
-export const publishDayOfSingleRow = <T extends RowDates>(
-  rows: T[],
+export const publishDayOf = (rows: RowTime[], zone: string): string | null => {
+  const [first] = rows
+    .flatMap((row) =>
+      row.plannedAt === null ? [] : [localDayOf(row.plannedAt, row.plannedTimezone ?? zone)],
+    )
+    .sort();
+  return first ?? null;
+};
+
+const timeKey = (row: RowTime): string =>
+  row.plannedAt === null ? "" : `${toMs(row.plannedAt)}|${row.plannedTimezone ?? ""}`;
+
+export const timesDiffer = (rows: RowDates[]): boolean =>
+  new Set(rows.filter((row) => !row.published).map(timeKey)).size > 1;
+
+export const applyTime = <T extends RowDates>(rows: T[], time: RowTime): T[] =>
+  rows.map((row) => (row.published ? row : { ...row, ...time }));
+
+export const timeForNewRow = (
+  rows: RowDates[],
+  publishDate: string | null,
   zone: string,
-): string | null => {
-  const [only] = rows;
-  if (rows.length !== 1 || only === undefined) return null;
-  if (only.published || only.plannedAt === null) return null;
-  return localDayOf(only.plannedAt, zone);
+): RowTime => {
+  const open = rows.filter((row) => !row.published);
+  const shared = earliestTimeOf(open);
+  if (shared !== null) return shared;
+  const plannedAt = plannedOnDay(publishDate, zone);
+  return { plannedAt, plannedTimezone: plannedAt === null ? null : zone };
 };

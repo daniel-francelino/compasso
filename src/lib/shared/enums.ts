@@ -497,3 +497,11 @@ export const ImageSide = {
   Right: "right",
 } as const;
 export type ImageSide = ValueOf<typeof ImageSide>;
+
+export const MetricsCollectionError = {
+  Unavailable: "unavailable",
+  Denied: "denied",
+  Refused: "refused",
+  Storage: "storage",
+} as const;
+export type MetricsCollectionError = ValueOf<typeof MetricsCollectionError>;

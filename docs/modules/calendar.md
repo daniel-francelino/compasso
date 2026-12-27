@@ -14,14 +14,16 @@ Included: month, week and list views, filters, items without a date, drag to res
 
 | Entry | Source | Date | Display |
 |---|---|---|---|
-| Planned publication | `content_channels.planned_at` + `planned_timezone` | An instant with time | Timed item; color by the editorial status of the content; **channel logo** and the format icon; no state mark |
+| Planned publication | `content_channels.planned_at` + `planned_timezone` | An instant with time | Timed item; color by the editorial status of the content; **channel logo** and the format icon; the publication state as icon and text when there is one (below) |
 | Production deadline | `content_items.production_due_date` | A local date | All-day item with a neutral style and a "prazo" marker |
 | Approval deadline | `content_items.approval_due_date` | A local date | **Not shown on the team calendar** (decided 2026-11-04, to keep the focus on the content); the portal never showed it. The date stays in the approval request and the content editor |
-| Published manually | `content_channels.published_at` | Real instant | Item with the channel logo, at the real time (no state mark) |
+| Published manually | `content_channels.published_at` | Real instant | Item with the channel logo, at the real time, with the state "Publicado" |
 | Idea | `calendar_notes` (`kind = idea`) | A local date | All-day item with a light bulb; greyed and linked when it became a content |
 | Date | `calendar_notes` (`kind = date`) | A local date | All-day item with a calendar mark; repeats weekly, monthly or yearly when asked |
 
-The **publication date** of a content (`content_items.publish_date`) creates **no entry of its own**: the calendar keeps one entry per channel row, so a content whose rows are on the same day as its publication date is never shown twice, and a row moved to another day appears only on that day.
+The **publish day** of a content (`content_items.publish_date`) is derived from its channel rows and creates **no entry of its own**: the calendar keeps one entry per channel row. There is one date concept, "Quando publicar" ([content.md](content.md)).
+
+**Publication state (decided 2026-12-27, SA-6; narrows the "no marks" decision of 2026-11-04).** A chip shows one extra line with icon and text, from `publicationStateOf` ([instagram-publishing.md](instagram-publishing.md) 5.5), for rows in automatic mode and for rows already published, failed or being published. A manual row not yet published shows no state, as before. The entry details show the same state with its message and, when published, "Ver no Instagram". The conflict warnings stay off the chip.
 
 Channel rows without a planned date do **not** appear on the grid and have no list in the calendar (decided 2026-10-30: the "Sem data" panel was removed); they are planned in the content editor.
 
@@ -49,12 +51,13 @@ Channel rows without a planned date do **not** appear on the grid and have no li
 
 ## Rescheduling
 
-1. Drag an entry to another day/time, or use "Alterar data…".
+1. Drag an entry to another day/time, or use "Alterar quando publicar…" (publications) / "Alterar data…" (other entries).
 2. A confirmation dialog shows old and new date/time **with the zone** and the effects:
    - content `planning` / `in_production` / `changes_requested`: just changes the date of that channel row;
-   - content `awaiting_approval` or `approved`: warns that **a new version and a new approval are required**; confirming calls `reschedule_channel`, which creates the new version of the whole content (the previous pending request is superseded);
+   - content `awaiting_approval` or `approved`, **same day, other time**: the approval (or the pending request) stays; no version is created; the dialog says so;
+   - content `awaiting_approval` or `approved`, **another day**: warns that a new version and a new approval are required and that automatic publishing stops until the client approves; confirming calls `reschedule_channel`, which creates the new version of the whole content (the previous pending request is superseded);
    - channel row already `published_manually`: refused (the publication record is a fact; correct it with a note);
-   - date in the past: allowed only with an explicit warning.
+   - date in the past: allowed only with an explicit warning (on an approved automatic row kept approved, the warning says it goes out right away when the delay is up to 6 hours and fails after that).
 3. Conflicts (optimistic `version`) show "Este item foi alterado por outra pessoa" and reload.
 4. Deadlines can be changed by drag or in the editor; they do not require a new revision.
 
@@ -71,7 +74,7 @@ The calendar shows non-blocking warnings, never silent changes:
 
 ## Portal calendar
 
-External users see a calendar restricted to the **brands they are linked to** and to the contents that were **sent or shared** with them (those with a version in a request addressed to someone of their brand). It shows one entry per channel row of the latest shared version (date, channel logo, status and the title of the snapshot); it never shows drafts, ideas, dates, internal deadlines, owners or comments. Hovering or focusing an entry shows a preview of that shared revision; selecting it opens the approval screen. Data comes from `portal_list_calendar(brand, from, to)` and the authorized `portal_get_approval`/`portal_media_urls` functions when the preview is opened.
+External users see a calendar restricted to the **brands they are linked to** and to the contents that were **sent or shared** with them (those with a version in a request addressed to someone of their brand). It shows one entry per channel row of the latest shared version (day and time, channel logo, status and the title of the snapshot; the current time when it changed only in time, and "Publicado" with the real time once published); it never shows drafts, ideas, dates, internal deadlines, owners or comments. Hovering or focusing an entry shows a preview of that shared revision; selecting it opens the approval screen. Data comes from `portal_list_calendar(brand, from, to)` and the authorized `portal_get_approval`/`portal_media_urls` functions when the preview is opened.
 
 ## Queries and performance
 
@@ -85,7 +88,7 @@ External users see a calendar restricted to the **brands they are linked to** an
 
 1. An entry is a channel row of a content, a deadline, or a calendar note (an idea or a date); there are no other free events.
 2. The calendar never changes statuses by itself; it only reads and calls the transition/reschedule functions.
-3. A date change after submission follows the new-revision rule; the calendar does not bypass it.
+3. A day change after submission follows the new-revision rule; a time-only change keeps the approval; the calendar does not bypass it.
 4. A channel row on an archived channel keeps its entry; it cannot be moved to another date unless the channel is reactivated.
 6. A note belongs to one brand, has a local date and an optional repetition computed when reading (`weekly`, `monthly`, `yearly`); it is edited and archived only with `calendar.manage`; it becomes a content through "Converter em conteúdo", which links it when that content is first saved; a converted note can no longer be edited or archived.
 5. Everything shown respects brand access; counts never reveal brands the person cannot access.
@@ -249,3 +252,7 @@ Phase 5 (calendar screen layout, 2026-10-19).
 2026-11-04 (hover preview): removed the title and subtitle block; with no files and no caption the preview shows the planning (`RichTextView` with the signed reference images); with only a caption `ChannelPreview` draws a placeholder in the media frame (new optional prop `showMediaPlaceholder`, used only by the calendar). Files: `calendar-entry-preview.tsx`, `calendar-page.tsx`, `channel-preview.tsx`. Validation performed: `npm run lint`, `typecheck`. **Not tested** in a browser (the planning popover with images, the placeholder ratio per platform and format, a content with no planning, caption or files at all, which shows only the channel header and the placeholder).
 
 2026-11-04 (calendar chips without marks): removed the warning triangle (all conflict alerts), the state marks (check, clock, eye, link) and the marks row of the legend. `GridItem` lost `alerts` and `mark`, `StatusMark` was deleted, `toGridItem` lost its `alerts` parameter; `calendarAlerts` is still used by `EntryDetails`. The portal calendar chip also lost its clock. A converted idea or date is still dimmed. Files: `entry-chip.tsx`, `entry-items.ts`, `grid-item.ts`, `calendar-legend.tsx`, `calendar-page.tsx`, `portal-calendar-page.tsx`. Validation performed: `npm run lint`, `typecheck`. **Not tested** in a browser (chips at narrow widths, the portal calendar).
+
+2026-12-27 (B10, B11): one date concept and publication state. Migrations `20261230110000_content_time_only_reschedule.sql` and `20261230120000_publication_state_reads.sql` (not applied remotely); `reschedule-dialog.tsx`, `entry-chip.tsx`, `entry-details.tsx`, `publication-badge.tsx`, portal calendar. Tests in `supabase/tests/32_publication_date.test.sql`. **Not proven** without a browser: the chip with two lines at narrow widths, the dialog messages, the portal calendar. Build not run and e2e not written, by owner decision (resources).
+
+2026-12-27 (review fixes): the same-day rule uses the zone of the approved version; an unknown publication result survives a reschedule; new warning texts. Validated by Vitest and `db:verify`; not checked in a browser; build not run and e2e not written, by owner decision (resources).

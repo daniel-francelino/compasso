@@ -505,6 +505,7 @@ export type Database = {
           created_at: string
           updated_at: string
           last_metrics_attempt_at: string | null
+          last_metrics_error: string | null
         }
         Insert: {
           id?: string
@@ -531,6 +532,7 @@ export type Database = {
           created_at?: string
           updated_at?: string
           last_metrics_attempt_at?: string | null
+          last_metrics_error?: string | null
         }
         Update: {
           id?: string
@@ -557,6 +559,7 @@ export type Database = {
           created_at?: string
           updated_at?: string
           last_metrics_attempt_at?: string | null
+          last_metrics_error?: string | null
         }
         Relationships: [
           {
@@ -2077,6 +2080,9 @@ export type Database = {
           purge_requested_at: string | null
           purge_keep_preview: boolean
           original_purged_at: string | null
+          publish_key: string | null
+          publish_bytes: number
+          publish_confirmed_at: string | null
         }
         Insert: {
           id?: string
@@ -2101,6 +2107,9 @@ export type Database = {
           purge_requested_at?: string | null
           purge_keep_preview?: boolean
           original_purged_at?: string | null
+          publish_key?: string | null
+          publish_bytes?: number
+          publish_confirmed_at?: string | null
         }
         Update: {
           id?: string
@@ -2125,6 +2134,9 @@ export type Database = {
           purge_requested_at?: string | null
           purge_keep_preview?: boolean
           original_purged_at?: string | null
+          publish_key?: string | null
+          publish_bytes?: number
+          publish_confirmed_at?: string | null
         }
         Relationships: [
           {
@@ -2239,6 +2251,7 @@ export type Database = {
           withdrawn_at: string | null
           created_at: string
           updated_at: string
+          sentences: Json | null
         }
         Insert: {
           id?: string
@@ -2261,6 +2274,7 @@ export type Database = {
           withdrawn_at?: string | null
           created_at?: string
           updated_at?: string
+          sentences?: Json | null
         }
         Update: {
           id?: string
@@ -2283,6 +2297,7 @@ export type Database = {
           withdrawn_at?: string | null
           created_at?: string
           updated_at?: string
+          sentences?: Json | null
         }
         Relationships: [
           {
@@ -2666,6 +2681,8 @@ export type Database = {
           media_id: string | null
           created_at: string
           updated_at: string
+          child_container_ids: string[] | null
+          leased_until: string | null
         }
         Insert: {
           id?: string
@@ -2679,6 +2696,8 @@ export type Database = {
           media_id?: string | null
           created_at?: string
           updated_at?: string
+          child_container_ids?: string[] | null
+          leased_until?: string | null
         }
         Update: {
           id?: string
@@ -2692,6 +2711,8 @@ export type Database = {
           media_id?: string | null
           created_at?: string
           updated_at?: string
+          child_container_ids?: string[] | null
+          leased_until?: string | null
         }
         Relationships: [
           {
@@ -3393,6 +3414,10 @@ export type Database = {
         Args: { p_item: string | null }
         Returns: Json
       }
+      content_publish_day: {
+        Args: { p_item: string | null; p_fallback: string | null }
+        Returns: string
+      }
       content_publish_info: {
         Args: { p_item: string | null }
         Returns: Json
@@ -3553,6 +3578,14 @@ export type Database = {
         Args: { p_name: string | null; p_default: number | null }
         Returns: number
       }
+      media_publish_copy_confirm: {
+        Args: { p_version: string | null; p_key: string | null; p_bytes: number | null }
+        Returns: boolean
+      }
+      media_publish_copy_request: {
+        Args: { p_version: string | null }
+        Returns: Json
+      }
       media_publish_derivative: {
         Args: { p_version: string | null }
         Returns: Json
@@ -3675,10 +3708,14 @@ export type Database = {
       }
       metrics_collection_attempted: {
         Args: { p_channel: string | null }
-        Returns: undefined
+        Returns: boolean
       }
       metrics_collection_done: {
         Args: { p_channel: string | null; p_followers: number | null }
+        Returns: undefined
+      }
+      metrics_collection_note: {
+        Args: { p_channel: string | null; p_error: string | null }
         Returns: undefined
       }
       metrics_media_due: {
@@ -3687,6 +3724,10 @@ export type Database = {
       }
       metrics_overview: {
         Args: { p_brand: string | null; p_channel: string | null; p_from: string | null; p_to: string | null; p_compare: string | null; p_granularity: string | null }
+        Returns: Json
+      }
+      metrics_pick_keys: {
+        Args: { p_object: Json | null; p_keys: string[] | null }
         Returns: Json
       }
       metrics_plan_summary: {
@@ -3725,6 +3766,10 @@ export type Database = {
         Args: { p_report: string | null }
         Returns: undefined
       }
+      metrics_sentences_valid: {
+        Args: { p_sentences: Json | null }
+        Returns: boolean
+      }
       metrics_snapshot_for_portal: {
         Args: { p_snapshot: Json | null; p_blocks: Json | null }
         Returns: Json
@@ -3746,7 +3791,7 @@ export type Database = {
         Returns: undefined
       }
       metrics_top_posts: {
-        Args: { p_brand: string | null; p_channel: string | null; p_from: string | null; p_to: string | null; p_by: string | null; p_limit: number | null }
+        Args: { p_brand: string | null; p_channel: string | null; p_from: string | null; p_to: string | null; p_by: string | null; p_limit: number | null; p_app_only?: boolean | null }
         Returns: Json
       }
       metrics_totals: {
@@ -3873,6 +3918,10 @@ export type Database = {
         Args: { p_brand: string | null }
         Returns: Json
       }
+      portal_publication_channels: {
+        Args: { p_item: string | null; p_revision: string | null }
+        Returns: Json
+      }
       portal_record_view: {
         Args: { p_request: string | null }
         Returns: undefined
@@ -3889,8 +3938,16 @@ export type Database = {
         Args: { p_version: string | null }
         Returns: Json
       }
+      publish_attempt_children: {
+        Args: { p_attempt: string | null; p_children: string[] | null }
+        Returns: undefined
+      }
       publish_attempt_set: {
         Args: { p_attempt: string | null; p_status: string | null; p_container: string | null; p_error: string | null; p_provider: string | null }
+        Returns: undefined
+      }
+      publish_attempt_yield: {
+        Args: { p_attempt: string | null }
         Returns: undefined
       }
       publish_content: {
@@ -3912,6 +3969,10 @@ export type Database = {
       publish_row_failed: {
         Args: { p_attempt: string | null; p_code: string | null; p_provider: string | null; p_uncertain: boolean | null }
         Returns: undefined
+      }
+      publish_row_matches_approval: {
+        Args: { p_row: string | null }
+        Returns: boolean
       }
       publish_row_release: {
         Args: { p_attempt: string | null; p_code: string | null }

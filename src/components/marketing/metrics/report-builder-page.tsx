@@ -9,6 +9,7 @@ import { SelectField, TextAreaField, TextField } from "@/components/shared/admin
 import { IconButton } from "@/components/shared/admin/icon-button";
 import { SectionCard } from "@/components/shared/admin/section-card";
 import { PageSkeleton } from "@/components/shared/admin/skeletons";
+import { ReportTextsFields } from "@/components/marketing/metrics/report-texts-fields";
 import { ReportView } from "@/components/shared/metrics/report-view";
 import { Button } from "@/components/shared/ui/button";
 import { Checkbox } from "@/components/shared/ui/checkbox";
@@ -25,19 +26,23 @@ import {
 } from "@/lib/marketing/metrics/metrics.functions";
 import { saveReportSchema } from "@/lib/marketing/metrics/schemas";
 import { MetricCompare, MetricGranularity, MetricReportStatus } from "@/lib/shared/enums";
-import { buildHighlights, summarySentence } from "@/lib/shared/metrics/highlights";
-import { bestFormatOf, bestPostOf, bestSlotOf } from "@/lib/shared/metrics/insights";
-import { periodLabel } from "@/lib/shared/metrics/period";
 import { PostRanking } from "@/lib/shared/metrics/ranking";
 import {
   MetricBlockKind,
+  MetricsViewer,
   type ReportBlock,
+  type ReportSentences,
   type ReportSnapshot,
   metricBlockLabels,
 } from "@/lib/shared/metrics/report";
+import {
+  buildReportSnapshot,
+  generatedSentences,
+  highlightInputOf,
+} from "@/lib/shared/metrics/snapshot";
+import { buildSuggestions } from "@/lib/shared/metrics/suggestions";
 import { QueryKey } from "@/lib/shared/query-keys";
 import { unwrapResult } from "@/lib/shared/result-client";
-import { nowIso } from "@/lib/shared/dates";
 
 type Entry = { kind: MetricBlockKind; enabled: boolean; title: string; comment: string };
 
@@ -87,7 +92,8 @@ export function ReportBuilderPage({ brandId, reportId }: { brandId: string; repo
 
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
-  const [steps, setSteps] = useState("");
+  const [stepList, setStepList] = useState<string[]>([]);
+  const [sentences, setSentences] = useState<ReportSentences | null>(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [compare, setCompare] = useState<string>(MetricCompare.Previous);
@@ -98,7 +104,8 @@ export function ReportBuilderPage({ brandId, reportId }: { brandId: string; repo
     if (!report || loadedVersion === report.version) return;
     setTitle(report.title);
     setMessage(report.message ?? "");
-    setSteps(report.nextSteps.join("\n"));
+    setStepList(report.nextSteps);
+    setSentences(report.sentences);
     setFrom(report.periodStart);
     setTo(report.periodEnd);
     setCompare(report.compareMode);
@@ -106,10 +113,6 @@ export function ReportBuilderPage({ brandId, reportId }: { brandId: string; repo
     setLoadedVersion(report.version);
   }, [report, loadedVersion]);
 
-  const stepList = steps
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
   const blocks = blocksOf(entries);
   const dirty =
     report !== undefined &&
@@ -120,6 +123,7 @@ export function ReportBuilderPage({ brandId, reportId }: { brandId: string; repo
       to !== report.periodEnd ||
       compare !== report.compareMode ||
       !sameJson(stepList, report.nextSteps) ||
+      !sameJson(sentences, report.sentences) ||
       !sameJson(blocks, report.blocks));
   useUnsavedChanges(dirty);
 
@@ -135,13 +139,14 @@ export function ReportBuilderPage({ brandId, reportId }: { brandId: string; repo
     title,
     message,
     nextSteps: stepList,
+    sentences,
     blocks,
     expectedVersion: report?.version ?? 1,
   };
 
   const preview = useQuery({
     queryKey: QueryKey.Metrics.overview(brandId, { reportId, from, to, compare }),
-    enabled: previewing && report !== undefined && from !== "" && to !== "",
+    enabled: report?.status === MetricReportStatus.Draft && from !== "" && to !== "",
     queryFn: async () =>
       unwrapResult(
         await getMetricsAnalysis({
@@ -153,33 +158,33 @@ export function ReportBuilderPage({ brandId, reportId }: { brandId: string; repo
             compare: compareMode,
             granularity: MetricGranularity.Week,
             rankBy: PostRanking.Reach,
+            viewer: MetricsViewer.Client,
           },
         }),
       ).analysis,
   });
 
-  const snapshot = useMemo<ReportSnapshot | null>(() => {
-    if (!preview.data) return null;
-    const analysis = preview.data;
-    const label = periodLabel({ from, to });
-    const highlights = buildHighlights({
-      overview: analysis.overview,
-      periodLabel: label,
-      bestPost: bestPostOf(analysis.topPosts, PostRanking.Reach, analysis.overview.timezone),
-      bestFormat: bestFormatOf(analysis.formats),
-      bestSlot: bestSlotOf(analysis.weekdays, analysis.hours),
-    });
-    return {
-      version: 1,
-      generatedAt: nowIso(),
-      account: { username: "", followers: null },
-      periodLabel: label,
-      compare: compareMode,
-      summary: summarySentence(analysis.overview, label),
-      highlights: highlights.map(({ id, text, tone }) => ({ id, text, tone })),
-      analysis,
-    };
-  }, [preview.data, from, to, compareMode]);
+  const generated = useMemo(
+    () => (preview.data ? generatedSentences(preview.data, { from, to }) : null),
+    [preview.data, from, to],
+  );
+  const suggestions = useMemo(
+    () => (preview.data ? buildSuggestions(highlightInputOf(preview.data, PostRanking.Reach)) : []),
+    [preview.data],
+  );
+  const snapshot = useMemo<ReportSnapshot | null>(
+    () =>
+      preview.data
+        ? buildReportSnapshot({
+            analysis: preview.data,
+            range: { from, to },
+            compare: compareMode,
+            sentences,
+            account: { username: "", followers: null },
+          })
+        : null,
+    [preview.data, from, to, compareMode, sentences],
+  );
 
   const refresh = [QueryKey.Metrics.reports(brandId), QueryKey.Metrics.report(reportId)];
 
@@ -197,7 +202,12 @@ export function ReportBuilderPage({ brandId, reportId }: { brandId: string; repo
 
   const publish = async () => {
     if (!report) return false;
-    const saved = await run(() => saveMetricReport({ data: saveReportSchema.parse(draftValues) }), {
+    const parsed = saveReportSchema.safeParse(draftValues);
+    if (!parsed.success) {
+      await save();
+      return true;
+    }
+    const saved = await run(() => saveMetricReport({ data: parsed.data }), {
       invalidate: refresh,
     });
     if (!saved.ok) return false;
@@ -249,7 +259,6 @@ export function ReportBuilderPage({ brandId, reportId }: { brandId: string; repo
         nextSteps={report.nextSteps}
         blocks={report.blocks}
         snapshot={query.data.snapshot}
-        linkContent
       />
     ) : (
       <EmptyState title="Este relatório não tem dados guardados" />
@@ -313,16 +322,19 @@ export function ReportBuilderPage({ brandId, reportId }: { brandId: string; repo
           placeholder="Conte em poucas linhas o que aconteceu no período."
           error={errors["message"]}
         />
-        <TextAreaField
-          id="report-steps"
-          label="Próximos passos (um por linha, até 5)"
-          value={steps}
-          onValueChange={setSteps}
-          maxLength={1000}
-          rows={4}
-          error={errors["nextSteps"]}
-        />
       </SectionCard>
+
+      <ReportTextsFields
+        sentences={sentences ?? generated}
+        edited={sentences !== null}
+        onSentences={setSentences}
+        nextSteps={stepList}
+        onNextSteps={setStepList}
+        suggestions={suggestions}
+        errors={errors}
+        failed={preview.isError}
+        onRetry={() => void preview.refetch()}
+      />
 
       <SectionCard title="O que o cliente vai ver">
         <p className="text-sm text-muted-foreground">
@@ -403,6 +415,7 @@ export function ReportBuilderPage({ brandId, reportId }: { brandId: string; repo
       {previewing ? (
         <SectionCard title="Prévia: como o cliente vai ver">
           {preview.isPending ? <PageSkeleton /> : null}
+          {preview.isError ? <FormError message={preview.error.message} /> : null}
           {snapshot ? (
             <ReportView
               title={title}
@@ -410,7 +423,6 @@ export function ReportBuilderPage({ brandId, reportId }: { brandId: string; repo
               nextSteps={stepList}
               blocks={blocks}
               snapshot={snapshot}
-              linkContent={false}
             />
           ) : null}
         </SectionCard>

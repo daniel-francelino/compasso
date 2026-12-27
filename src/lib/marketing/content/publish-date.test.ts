@@ -1,63 +1,57 @@
 import { describe, expect, it } from "vitest";
 import { EditorStep, stepToShow, stepsWithErrors } from "@/lib/marketing/content/editor-steps";
 import {
-  followPublishDate,
+  applyTime,
   plannedOnDay,
-  publishDayOfSingleRow,
+  publishDayOf,
+  timeForNewRow,
+  timesDiffer,
 } from "@/lib/marketing/content/publish-date";
 
 const ZONE = "America/Sao_Paulo";
 
-const row = (plannedAt: string | null, published = false) => ({
+const row = (plannedAt: string | null, published = false, plannedTimezone = ZONE) => ({
   plannedAt,
-  plannedTimezone: plannedAt === null ? null : ZONE,
+  plannedTimezone: plannedAt === null ? null : plannedTimezone,
   published,
 });
 
-describe("followPublishDate", () => {
-  it("gives a row without a date the publication day at the default hour", () => {
-    const [moved] = followPublishDate([row(null)], null, "2026-11-03", ZONE);
-    expect(moved?.plannedAt).toBe(plannedOnDay("2026-11-03", ZONE));
-    expect(moved?.plannedTimezone).toBe(ZONE);
-  });
+const early = plannedOnDay("2026-11-03", ZONE);
+const late = plannedOnDay("2026-11-05", ZONE);
 
-  it("moves only the rows that were on the previous publication day, keeping the hour", () => {
-    const same = plannedOnDay("2026-11-03", ZONE);
-    const other = plannedOnDay("2026-11-05", ZONE);
-    const [followed, kept] = followPublishDate(
-      [row(same), row(other)],
-      "2026-11-03",
-      "2026-11-10",
-      ZONE,
+describe("one publish date", () => {
+  it("derives the day from the earliest row, each in its own zone", () => {
+    expect(publishDayOf([row(late), row(early)], ZONE)).toBe("2026-11-03");
+    expect(publishDayOf([row("2026-11-03T23:00:00Z", false, "Asia/Tokyo")], ZONE)).toBe(
+      "2026-11-04",
     );
-    expect(followed?.plannedAt).toBe(plannedOnDay("2026-11-10", ZONE));
-    expect(kept?.plannedAt).toBe(other);
+    expect(publishDayOf([row(null)], ZONE)).toBeNull();
   });
 
-  it("leaves published rows and a cleared date alone", () => {
-    const at = plannedOnDay("2026-11-03", ZONE);
-    const rows = [row(at, true)];
-    expect(followPublishDate(rows, "2026-11-03", "2026-11-10", ZONE)).toEqual(rows);
-    expect(followPublishDate([row(at)], "2026-11-03", null, ZONE)[0]?.plannedAt).toBe(at);
-  });
-});
-
-describe("a content with a single channel row", () => {
-  it("moves the only row to the new publication day even when it was on another day", () => {
-    const other = plannedOnDay("2026-11-05", ZONE);
-    const [moved] = followPublishDate([row(other)], "2026-11-03", "2026-11-10", ZONE);
-    expect(moved?.plannedAt).toBe(plannedOnDay("2026-11-10", ZONE));
+  it("tells when channels have different times, ignoring published rows", () => {
+    expect(timesDiffer([row(early), row(early)])).toBe(false);
+    expect(timesDiffer([row(early), row(late)])).toBe(true);
+    expect(timesDiffer([row(early), row(null)])).toBe(true);
+    expect(timesDiffer([row(early), row(late, true)])).toBe(false);
   });
 
-  it("takes the publication day from the only row", () => {
-    expect(publishDayOfSingleRow([row(plannedOnDay("2026-11-12", ZONE))], ZONE)).toBe("2026-11-12");
+  it("copies one time to every unpublished row", () => {
+    const [first, second, published] = applyTime([row(null), row(late), row(late, true)], {
+      plannedAt: early,
+      plannedTimezone: ZONE,
+    });
+    expect(first?.plannedAt).toBe(early);
+    expect(second?.plannedAt).toBe(early);
+    expect(published?.plannedAt).toBe(late);
   });
 
-  it("does not derive a publication day with two rows, a published row or no date", () => {
-    const at = plannedOnDay("2026-11-12", ZONE);
-    expect(publishDayOfSingleRow([row(at), row(at)], ZONE)).toBeNull();
-    expect(publishDayOfSingleRow([row(at, true)], ZONE)).toBeNull();
-    expect(publishDayOfSingleRow([row(null)], ZONE)).toBeNull();
+  it("gives a new row the earliest time, or the chosen day at the default hour", () => {
+    expect(timeForNewRow([row(late), row(early)], null, ZONE).plannedAt).toBe(early);
+    expect(timeForNewRow([], "2026-11-03", ZONE)).toEqual({
+      plannedAt: early,
+      plannedTimezone: ZONE,
+    });
+    expect(timeForNewRow([], null, ZONE)).toEqual({ plannedAt: null, plannedTimezone: null });
   });
 });
 

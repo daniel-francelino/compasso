@@ -9,6 +9,8 @@ export const portalChannelSchema = z.object({
   caption: z.object({ text: z.string() }).nullable().optional(),
   planned_at: z.string().nullable().optional(),
   planned_timezone: z.string().nullable().optional(),
+  published_at: z.string().nullable().optional(),
+  published_url: z.string().nullable().optional(),
 });
 
 export const portalRequestRowSchema = z.object({

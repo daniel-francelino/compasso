@@ -40,6 +40,7 @@ import { useBrandOptions } from "@/hooks/shared/use-brand-options";
 import { useFormSubmit } from "@/hooks/shared/use-form-submit";
 import { useServerAction } from "@/hooks/shared/use-server-action";
 import { useUnsavedChanges } from "@/hooks/shared/use-unsaved-changes";
+import { useWhenToPublish } from "@/hooks/marketing/use-when-to-publish";
 import { listChannels } from "@/lib/marketing/channels/channels.functions";
 import {
   cancelContentItem,
@@ -56,7 +57,6 @@ import {
   stepsWithErrors,
 } from "@/lib/marketing/content/editor-steps";
 import { draftPayload } from "@/lib/marketing/content/draft-payload";
-import { followPublishDate, plannedOnDay } from "@/lib/marketing/content/publish-date";
 import { saveContentSchema } from "@/lib/marketing/content/schemas";
 import type { ContentDetail } from "@/lib/marketing/content/types";
 import {
@@ -161,6 +161,7 @@ export function ContentEditor({
     enabled: values.brandId !== "",
   });
   const channels = channelsQuery.data ?? [];
+  const schedule = useWhenToPublish(draft, zone);
   const typeOptions = useContentTypeOptions(content?.types ?? []);
 
   useEffect(() => {
@@ -190,7 +191,7 @@ export function ContentEditor({
     const channel = channels.find((candidate) => candidate.id === channelId);
     const format = channel ? platformFormats[channel.platform][0] : undefined;
     if (channel === undefined || format === undefined) return;
-    const plannedAt = plannedOnDay(values.publishDate, zone);
+    const time = schedule.timeForNewRow();
     apply("rows", [
       ...values.rows,
       {
@@ -199,17 +200,11 @@ export function ContentEditor({
         channelId,
         format,
         caption: "",
-        plannedAt,
-        plannedTimezone: plannedAt === null ? null : zone,
+        ...time,
         published: false,
         version: undefined,
       },
     ]);
-  }
-
-  function changePublishDate(day: string | null) {
-    draft.set("rows", followPublishDate(values.rows, values.publishDate, day, zone));
-    draft.set("publishDate", day);
   }
 
   useAutoSelectChannel({
@@ -295,7 +290,7 @@ export function ContentEditor({
     if (content === undefined) return;
     const result = await run(() => duplicateContentItem({ data: { id: content.id } }), {
       invalidate: refresh,
-      success: "Conteúdo duplicado. Ajuste o nome e as datas.",
+      success: "Conteúdo duplicado. Ajuste o nome e escolha quando publicar.",
     });
     if (!result.ok) return;
     void navigate({ to: "/admin/marketing/content/$itemId", params: { itemId: result.id } });
@@ -440,7 +435,7 @@ export function ContentEditor({
                 saving={saving}
                 errors={errors}
                 typeOptions={typeOptions}
-                onPublishDateChange={changePublishDate}
+                schedule={schedule}
                 onToggleChannel={toggleChannel}
               />
             ) : null}
@@ -449,7 +444,7 @@ export function ContentEditor({
                 uploadOwner={uploadOwner}
                 draft={draft}
                 channels={channels}
-                zone={zone}
+                schedule={schedule}
                 tab={tab}
                 onTab={setTab}
                 editable={editable}
@@ -458,6 +453,7 @@ export function ContentEditor({
                 canCancelRow={canCancel && editorialStatus !== EditorialStatus.AwaitingApproval}
                 itemId={content?.id}
                 canAutomate={canAutomate}
+                artApproved={approved && content?.approvedRevisionId != null}
                 errors={errors}
                 onPublishRow={setPublishing}
                 onCancelRow={setCancellingRow}
