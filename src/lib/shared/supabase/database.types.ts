@@ -491,7 +491,7 @@ export type Database = {
           account_type: string | null
           followers_count: number | null
           token_encrypted: string
-          token_expires_at: string
+          token_expires_at: string | null
           scopes: string[]
           status: string
           auto_publish_default: boolean
@@ -504,6 +504,7 @@ export type Database = {
           version: number
           created_at: string
           updated_at: string
+          last_metrics_attempt_at: string | null
         }
         Insert: {
           id?: string
@@ -516,7 +517,7 @@ export type Database = {
           account_type?: string | null
           followers_count?: number | null
           token_encrypted: string
-          token_expires_at: string
+          token_expires_at?: string | null
           scopes?: string[]
           status?: string
           auto_publish_default?: boolean
@@ -529,6 +530,7 @@ export type Database = {
           version?: number
           created_at?: string
           updated_at?: string
+          last_metrics_attempt_at?: string | null
         }
         Update: {
           id?: string
@@ -541,7 +543,7 @@ export type Database = {
           account_type?: string | null
           followers_count?: number | null
           token_encrypted?: string
-          token_expires_at?: string
+          token_expires_at?: string | null
           scopes?: string[]
           status?: string
           auto_publish_default?: boolean
@@ -554,6 +556,7 @@ export type Database = {
           version?: number
           created_at?: string
           updated_at?: string
+          last_metrics_attempt_at?: string | null
         }
         Relationships: [
           {
@@ -3669,6 +3672,10 @@ export type Database = {
       metrics_collect_targets: {
         Args: never
         Returns: Json
+      }
+      metrics_collection_attempted: {
+        Args: { p_channel: string | null }
+        Returns: undefined
       }
       metrics_collection_done: {
         Args: { p_channel: string | null; p_followers: number | null }

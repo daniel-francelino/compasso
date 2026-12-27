@@ -1,6 +1,6 @@
 begin;
 
-select plan(33);
+select plan(38);
 
 create function pg_temp.act_as(p_user uuid) returns void language plpgsql as $$
 begin
@@ -208,6 +208,43 @@ select is(
   0,
   'a connection already warned is not listed again until it expires'
 );
+
+select throws_ok(
+  format($$select public.channel_connection_store('%s'::uuid, '00000000-0000-0000-0000-0000000000b1'::uuid, '{"external_account_id":"999","username":"outra"}'::jsonb, 'ciphertext-ciphertext-ciphertext-7', null, '{}')$$, current_setting('t.channel')),
+  'channel_account_change_blocked',
+  'a connected channel refuses another account until it is disconnected'
+);
+select is(
+  public.channel_connection_secret(current_setting('t.channel')::uuid) ->> 'external_account_id',
+  '17841400000',
+  'and keeps the account it had'
+);
+select public.channel_connection_store(
+  current_setting('t.other')::uuid, '00000000-0000-0000-0000-0000000000b1'::uuid,
+  '{"external_account_id":"555","username":"aurora.outra"}'::jsonb,
+  'ciphertext-ciphertext-ciphertext-8', null, '{}'
+);
+update public.channel_connections set status = 'active'
+where channel_id = current_setting('t.channel')::uuid;
+select public.metrics_collection_attempted(current_setting('t.channel')::uuid);
+select is(
+  public.metrics_collect_targets() -> 0 ->> 'channel_id',
+  current_setting('t.other'),
+  'a connection just attempted goes to the end of the queue'
+);
+select is(
+  (select last_metrics_at from public.channel_connections where channel_id = current_setting('t.channel')::uuid),
+  null,
+  'an attempt is not recorded as a collection'
+);
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b1');
+select throws_ok(
+  format($$select public.metrics_collection_attempted('%s'::uuid)$$, current_setting('t.channel')),
+  '42501',
+  'a signed-in user cannot record a collection attempt'
+);
+select public.channel_connection_disconnect(current_setting('t.other')::uuid);
+reset role;
 
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000b1');
 select public.channel_connection_disconnect(current_setting('t.channel')::uuid);

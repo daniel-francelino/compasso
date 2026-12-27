@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { InstagramConfig } from "@/lib/shared/env.server";
 import { GRAPH_BASE, type MetaResult, graphGet } from "@/lib/shared/social/graph.server";
+import { PublishErrorCode } from "@/lib/shared/social/publish-codes";
 import { nowDate, plusMs } from "@/lib/shared/dates";
 
 const AUTHORIZE_URL = "https://www.facebook.com/dialog/oauth";
@@ -22,7 +23,7 @@ export const instagramAuthorizeUrl = (config: InstagramConfig, state: string): s
 
 const tokenSchema = z.object({
   access_token: z.string().min(1),
-  expires_in: z.number().int().nonnegative().optional(),
+  expires_in: z.number().int().nonnegative().nullish(),
 });
 
 const accountsSchema = z.object({
@@ -56,8 +57,8 @@ export type InstagramProfile = {
   followersCount: number | null;
 };
 
-const expiryOf = (seconds: number | undefined): Date | null =>
-  seconds === undefined || seconds === 0 ? null : plusMs(nowDate(), seconds * 1000);
+const expiryOf = (seconds: number | null | undefined): Date | null =>
+  seconds ? plusMs(nowDate(), seconds * 1000) : null;
 
 export const exchangeCode = async (
   config: InstagramConfig,
@@ -95,10 +96,17 @@ export const listAccounts = async (token: string): Promise<MetaResult<InstagramA
     accounts.push(
       ...result.data.data.map((item) => ({ id: item.id, username: item.username ?? null })),
     );
-    after = result.data.paging?.next ? result.data.paging.cursors?.after : undefined;
+    if (!result.data.paging?.next) return { ok: true, data: accounts };
+    after = result.data.paging.cursors?.after;
     if (after === undefined) break;
   }
-  return { ok: true, data: accounts };
+  return {
+    ok: false,
+    code: PublishErrorCode.Rejected,
+    provider: "incomplete_account_list",
+    transient: false,
+    accessDenied: false,
+  };
 };
 
 export const getGrantedScopes = async (token: string): Promise<string[]> => {

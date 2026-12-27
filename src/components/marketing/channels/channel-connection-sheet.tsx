@@ -104,7 +104,8 @@ export function ChannelConnectionSheet({
               <p className="text-sm text-muted-foreground">
                 Este canal ainda não está conectado. Quem for conectar entra na conta do Instagram e
                 autoriza o Aura Creative uma única vez. A conta precisa ser profissional (comercial
-                ou criador de conteúdo). Autorize somente a conta deste canal.
+                ou criador de conteúdo). Antes, preencha no canal o link do perfil: só a conta
+                correspondente é conectada.
               </p>
               {canConnect ? (
                 <Button onClick={() => void connect()} loading={busy}>
@@ -143,7 +144,7 @@ export function ChannelConnectionSheet({
                   <Row label="Conectado em">{formatDateTime(connection.connectedAt)}</Row>
                   <Row label="Acesso válido até">
                     {connection.tokenExpiresAt === null
-                      ? "Sem validade"
+                      ? "Não informado pelo Instagram"
                       : formatDateTime(connection.tokenExpiresAt)}
                   </Row>
                   {connection.lastErrorCode ? (
@@ -238,7 +239,7 @@ export function ChannelConnectionSheet({
           open={disconnecting}
           onOpenChange={setDisconnecting}
           title="Desconectar o Instagram"
-          description="Os conteúdos que iam sair sozinhos voltam para a publicação manual e a coleta de métricas para. O histórico já guardado continua. Para voltar, é preciso conectar de novo."
+          description="Os conteúdos que iam sair sozinhos voltam para a publicação manual e a coleta de métricas para. O histórico já guardado continua. Para voltar, é preciso conectar de novo. Atenção: desconectar aqui não remove o acesso concedido na Meta; remova também o acesso do Aura Creative nas configurações do negócio na Meta."
           confirmLabel="Desconectar"
           destructive
           busy={busy}

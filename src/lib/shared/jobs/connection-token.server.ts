@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { InstagramConfig } from "@/lib/shared/env.server";
 import { ConnectionStatus } from "@/lib/shared/enums";
+import { logError } from "@/lib/shared/logger";
 import { PublishErrorCode } from "@/lib/shared/social/publish-codes";
 import { decryptToken } from "@/lib/shared/social/token-crypto.server";
 import type { adminClient } from "@/lib/shared/supabase/admin.server";
@@ -36,7 +37,11 @@ export const readConnectionSecret = async (
 ): Promise<SecretResult> => {
   const { data, error } = await admin.rpc("channel_connection_secret", { p_channel: channelId });
   const parsed = secretSchema.safeParse(data);
-  if (error || !parsed.success) return { ok: false, code: PublishErrorCode.ConnectionMissing };
+  if (error) {
+    logError("connection secret: could not read", error.code);
+    return { ok: false, code: PublishErrorCode.Unavailable };
+  }
+  if (!parsed.success) return { ok: false, code: PublishErrorCode.ConnectionMissing };
   const token = decryptToken(parsed.data.token_encrypted, config.tokenKey);
   if (token === null) return { ok: false, code: PublishErrorCode.ConnectionExpired };
   return {
@@ -52,10 +57,25 @@ export const readConnectionSecret = async (
   };
 };
 
-export const markConnectionLost = async (admin: AdminClient, channelId: string): Promise<void> => {
-  await admin.rpc("channel_connection_failed", {
+export const markConnectionLost = async (
+  admin: AdminClient,
+  channelId: string,
+): Promise<boolean> => {
+  const { error } = await admin.rpc("channel_connection_failed", {
     p_channel: channelId,
     p_status: ConnectionStatus.Expired,
     p_code: PublishErrorCode.ConnectionExpired,
   });
+  if (!error) return true;
+  logError("connection lost: could not record", error.code);
+  return false;
+};
+
+export const dropUndecryptable = async (
+  admin: AdminClient,
+  channelId: string,
+  code: PublishErrorCode,
+): Promise<void> => {
+  if (code !== PublishErrorCode.ConnectionExpired) return;
+  await markConnectionLost(admin, channelId);
 };

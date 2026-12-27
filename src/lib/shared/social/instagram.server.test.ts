@@ -23,15 +23,19 @@ import {
 } from "@/lib/shared/social/instagram.server";
 import { PublishErrorCode } from "@/lib/shared/social/publish-codes";
 
-type Call = { url: string; body: string | null };
+type Call = { url: string; body: string | null; authorization: string | null };
 
 const respondWith = (...replies: { status?: number; body: unknown }[]): Call[] => {
   const calls: Call[] = [];
   const queue = [...replies];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: URL | string, init?: { body?: URLSearchParams }) => {
-      calls.push({ url: String(input), body: init?.body?.toString() ?? null });
+    vi.fn(async (input: URL | string, init?: RequestInit) => {
+      calls.push({
+        url: String(input),
+        body: init?.body?.toString() ?? null,
+        authorization: new Headers(init?.headers).get("authorization"),
+      });
       const reply = queue.shift() ?? { status: 500, body: {} };
       return new Response(JSON.stringify(reply.body), { status: reply.status ?? 200 });
     }),
@@ -74,6 +78,16 @@ describe("classifyFailure", () => {
       transient: true,
     });
     expect(classifyFailure(503, null).transient).toBe(true);
+  });
+
+  it("flags permission and object access errors", () => {
+    const denied = [{ code: 10 }, { code: 200 }, { code: 299 }, { code: 100, error_subcode: 33 }];
+    for (const error of denied) {
+      expect(classifyFailure(400, { error }).accessDenied).toBe(true);
+    }
+    for (const error of [{ code: 100 }, { code: 300 }, { code: 4 }, { code: 190 }]) {
+      expect(classifyFailure(400, { error }).accessDenied).toBe(false);
+    }
   });
 
   it("maps a download failure to media not ready", () => {
@@ -169,6 +183,8 @@ describe("startPublication", () => {
     expect(calls[0]?.url).toContain("/ig1/media");
     expect(calls[0]?.body).toContain("image_url=");
     expect(calls[0]?.body).toContain("caption=Legenda");
+    expect(calls[0]?.authorization).toBe("Bearer tok");
+    expect(calls[0]?.body).not.toContain("access_token");
   });
 
   it("creates children first and then the carousel container", async () => {
@@ -264,6 +280,23 @@ describe("oauth", () => {
     expect(calls[0]?.url).toContain("https://graph.facebook.com/v27.0/oauth/access_token?");
     expect(calls[0]?.url).toContain("code=code123");
     expect(calls[0]?.url).not.toContain("access_token=");
+  });
+
+  it("accepts a null expiry", async () => {
+    respondWith({ body: { access_token: "system", expires_in: null } });
+    expect(await exchangeCode(config, "c")).toEqual({
+      ok: true,
+      data: { token: "system", expiresAt: null },
+    });
+  });
+
+  it("fails when the account list cannot be read to the end", async () => {
+    respondWith({ body: { data: [{ id: "1" }], paging: { next: "https://graph.example/n" } } });
+    expect(await listAccounts("tok")).toMatchObject({ ok: false });
+    const page = { body: { data: [], paging: { cursors: { after: "a" }, next: "n" } } };
+    const calls = respondWith(page, page, page, page, page);
+    expect(await listAccounts("tok")).toMatchObject({ ok: false });
+    expect(calls).toHaveLength(5);
   });
 
   it("keeps the expiry when the exchange returns one", async () => {

@@ -1,45 +1,62 @@
 import { describe, expect, it } from "vitest";
-import { channelHandles, chooseAccount } from "@/lib/shared/social/account-choice";
+import { AccountRefusal, chooseAccount } from "@/lib/shared/social/account-choice";
 
-const aurora = { id: "1", username: "aurora.cafe" };
-const other = { id: "2", username: "outra.marca" };
+const aurora = { id: "111", username: "aurora.cafe" };
+const other = { id: "222", username: "outra.marca" };
+const both = [aurora, other];
 
 const channel = { profileName: "Café Aurora", profileUrl: null, externalId: null };
-
-describe("channelHandles", () => {
-  it("reads the handle from the name, the URL and the external id", () => {
-    const handles = channelHandles({
-      profileName: "@Aurora.Cafe",
-      profileUrl: "https://www.instagram.com/aurora_loja/?hl=pt",
-      externalId: "aurora.antiga",
-    });
-    expect([...handles]).toEqual(["aurora.cafe", "aurora_loja", "aurora.antiga"]);
-  });
-
-  it("ignores names with spaces and URLs of other sites", () => {
-    const handles = channelHandles({ ...channel, profileUrl: "https://example.com/aurora" });
-    expect(handles.size).toBe(0);
-  });
-});
+const mismatch = { ok: false, code: AccountRefusal.Mismatch };
+const notIdentified = { ok: false, code: AccountRefusal.NotIdentified };
 
 describe("chooseAccount", () => {
-  it("takes the only account granted", () => {
-    expect(chooseAccount([other], channelHandles(channel))).toEqual(other);
+  it("does not take a single account that does not match", () => {
+    expect(chooseAccount([other], channel)).toEqual(notIdentified);
+    expect(chooseAccount([other], { ...channel, profileName: "aurora.cafe" })).toEqual(
+      notIdentified,
+    );
+    expect(chooseAccount([], channel)).toEqual(notIdentified);
   });
 
-  it("takes the single account that matches the channel", () => {
-    const handles = channelHandles({ ...channel, profileName: "@AURORA.cafe" });
-    expect(chooseAccount([other, aurora], handles)).toEqual(aurora);
-  });
-
-  it("refuses no account, no match and two matches", () => {
-    const both = channelHandles({
-      ...channel,
-      profileName: "aurora.cafe",
-      externalId: "outra.marca",
+  it("matches a numeric external id against the account id", () => {
+    expect(chooseAccount(both, { ...channel, externalId: "222" })).toEqual({
+      ok: true,
+      account: other,
     });
-    expect(chooseAccount([], both)).toBeNull();
-    expect(chooseAccount([aurora, other], channelHandles(channel))).toBeNull();
-    expect(chooseAccount([aurora, other], both)).toBeNull();
+  });
+
+  it("matches the profile link, then the external id, then the name", () => {
+    const expected = { ok: true, account: aurora };
+    const profileUrl = "https://www.instagram.com/Aurora.Cafe/?hl=pt";
+    expect(chooseAccount(both, { ...channel, profileUrl })).toEqual(expected);
+    expect(chooseAccount(both, { ...channel, externalId: "@aurora.cafe" })).toEqual(expected);
+    expect(chooseAccount(both, { ...channel, profileName: "@AURORA.cafe" })).toEqual(expected);
+  });
+
+  it("lets the stronger identifier win over a conflicting weaker one", () => {
+    const profileUrl = "https://instagram.com/aurora.cafe";
+    expect(
+      chooseAccount(both, { profileName: "outra.marca", profileUrl, externalId: "222" }),
+    ).toEqual({ ok: true, account: other });
+    expect(
+      chooseAccount(both, { profileName: "outra.marca", profileUrl, externalId: "outra.marca" }),
+    ).toEqual({ ok: true, account: aurora });
+  });
+
+  it("refuses when the stronger identifier does not match, even if a weaker one does", () => {
+    const profileUrl = "https://instagram.com/aurora.cafe";
+    expect(chooseAccount(both, { ...channel, profileUrl, externalId: "999" })).toEqual(mismatch);
+    expect(
+      chooseAccount([other], { profileName: "outra.marca", profileUrl, externalId: null }),
+    ).toEqual(mismatch);
+    expect(
+      chooseAccount([other], { ...channel, profileName: "outra.marca", externalId: "aurora.cafe" }),
+    ).toEqual(mismatch);
+  });
+
+  it("ignores links that do not name a profile", () => {
+    for (const profileUrl of ["https://example.com/outra.marca", "https://instagram.com/p/abc/"]) {
+      expect(chooseAccount(both, { ...channel, profileUrl })).toEqual(notIdentified);
+    }
   });
 });

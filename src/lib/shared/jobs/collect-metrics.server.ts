@@ -3,6 +3,7 @@ import { instagramConfig } from "@/lib/shared/env.server";
 import {
   type AdminClient,
   type ConnectionSecret,
+  dropUndecryptable,
   markConnectionLost,
   readConnectionSecret,
 } from "@/lib/shared/jobs/connection-token.server";
@@ -15,6 +16,7 @@ import {
   fetchPostMetrics,
 } from "@/lib/shared/social/instagram-insights.server";
 import { getProfile } from "@/lib/shared/social/instagram.server";
+import type { MetaFailure } from "@/lib/shared/social/graph.server";
 import { PublishErrorCode } from "@/lib/shared/social/publish-codes";
 import { adminClient } from "@/lib/shared/supabase/admin.server";
 import {
@@ -172,9 +174,11 @@ const collectAudience = async (
 const dropIfLost = async (
   admin: AdminClient,
   channelId: string,
-  code: PublishErrorCode,
+  failure: MetaFailure,
 ): Promise<void> => {
-  if (code === PublishErrorCode.ConnectionExpired) await markConnectionLost(admin, channelId);
+  if (failure.code === PublishErrorCode.ConnectionExpired || failure.accessDenied) {
+    await markConnectionLost(admin, channelId);
+  }
 };
 
 const collectChannel = async (admin: AdminClient, target: Target): Promise<CollectResult> => {
@@ -187,9 +191,16 @@ const collectChannel = async (admin: AdminClient, target: Target): Promise<Colle
   };
   const config = instagramConfig();
   if (config === null) return { ...result, skipped: true };
+  const attempted = await admin.rpc("metrics_collection_attempted", {
+    p_channel: target.channel_id,
+  });
+  if (attempted.error) {
+    logError("collect metrics: could not record the attempt", attempted.error.code);
+    return { ...result, ok: false };
+  }
   const secret = await readConnectionSecret(admin, config, target.channel_id);
   if (!secret.ok) {
-    await markConnectionLost(admin, target.channel_id);
+    await dropUndecryptable(admin, target.channel_id, secret.code);
     return { ...result, ok: false };
   }
 
@@ -197,7 +208,7 @@ const collectChannel = async (admin: AdminClient, target: Target): Promise<Colle
   const today = todayInZone(target.timezone);
   const profile = await getProfile(secret.secret.token, secret.secret.accountId);
   if (!profile.ok) {
-    await dropIfLost(admin, target.channel_id, profile.code);
+    await dropIfLost(admin, target.channel_id, profile);
     return { ...result, ok: false };
   }
   const followers = profile.data.followersCount;

@@ -15,9 +15,9 @@ import { Action } from "@/lib/shared/auth/actions";
 import { requireActionServer } from "@/lib/shared/auth/server-guards.server";
 import { instagramConfig } from "@/lib/shared/env.server";
 import { type Result, denied, fail, invalid, parseOutput } from "@/lib/shared/server-utils";
-import { storeConnection } from "@/lib/shared/jobs/connection-store.server";
+import { type StoredAccount, storeConnection } from "@/lib/shared/jobs/connection-store.server";
 import { probeConnection } from "@/lib/shared/jobs/connection-test.server";
-import { channelHandles, chooseAccount } from "@/lib/shared/social/account-choice";
+import { chooseAccount } from "@/lib/shared/social/account-choice";
 import {
   exchangeCode,
   getGrantedScopes,
@@ -61,7 +61,7 @@ export const startInstagramConnection = createServerFn({ method: "POST" })
 
 export const completeInstagramConnection = createServerFn({ method: "POST" })
   .validator(completeConnectionSchema)
-  .handler(async ({ data }): Promise<Result<{ channelId: string; brandId: string }>> => {
+  .handler(async ({ data }): Promise<Result<StoredAccount>> => {
     const caller = await requireActionServer(Action.Channels.Connect);
     if (caller === null) return denied;
     const config = instagramConfig();
@@ -80,16 +80,13 @@ export const completeInstagramConnection = createServerFn({ method: "POST" })
     if (!exchanged.ok) return invalid(REFUSED);
     const accounts = await listAccounts(exchanged.data.token);
     if (!accounts.ok) return invalid(REFUSED);
-    const account = chooseAccount(
-      accounts.data,
-      channelHandles({
-        profileName: channel.profile_name,
-        profileUrl: channel.profile_url,
-        externalId: channel.external_id,
-      }),
-    );
-    if (account === null) return fail({ message: "instagram_account_not_identified" });
-    const profile = await getProfile(exchanged.data.token, account.id);
+    const choice = chooseAccount(accounts.data, {
+      profileName: channel.profile_name,
+      profileUrl: channel.profile_url,
+      externalId: channel.external_id,
+    });
+    if (!choice.ok) return fail({ message: choice.code });
+    const profile = await getProfile(exchanged.data.token, choice.account.id);
     if (!profile.ok) return invalid(REFUSED);
     const sealed = encryptToken(exchanged.data.token, config.tokenKey);
     if (sealed === null) return invalid(NOT_CONFIGURED);

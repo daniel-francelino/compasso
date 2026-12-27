@@ -159,7 +159,7 @@ Use the **verb + object** form for primary buttons; short verbs in row menus. On
 | Term (pt-BR) | Where | Meaning |
 |---|---|---|
 | Conectar ao Instagram / Reconectar / Desconectar / Testar conexão | Channel connection panel | Authorize, renew, remove or check the account link |
-| Sem validade / Não informadas pelo Instagram | Connection panel | The token does not expire / Meta did not say which permissions were granted |
+| Não informado pelo Instagram / Não informadas pelo Instagram | Connection panel | Meta did not say when the access expires / which permissions were granted |
 | Publicar automaticamente | Connection panel (default) and content (per channel row) | The post goes out by itself at the planned time, after approval |
 | Publicando agora / Falhou / Tentar de novo / Publicar agora | Content, channel rows | State and actions of an automatic publication |
 | Publicado automaticamente | Content, calendar | A row published by the integration |

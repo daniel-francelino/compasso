@@ -91,7 +91,7 @@ const createContainer = (
   accountId: string,
   params: Record<string, string>,
 ): Promise<MetaResult<{ id: string }>> =>
-  graphPost(`${GRAPH_BASE}/${accountId}/media`, { ...params, access_token: token }, idSchema);
+  graphPost(`${GRAPH_BASE}/${accountId}/media`, token, params, idSchema);
 
 const mediaParams = (media: PublishMedia): Record<string, string> =>
   isVideo(media) ? { video_url: media.url } : { image_url: media.url };
@@ -124,7 +124,13 @@ export const startPublication = async (
 ): Promise<MetaResult<{ id: string }>> => {
   const first = request.media[0];
   if (first === undefined) {
-    return { ok: false, code: PublishErrorCode.MediaNotReady, provider: "empty", transient: false };
+    return {
+      ok: false,
+      code: PublishErrorCode.MediaNotReady,
+      provider: "empty",
+      transient: false,
+      accessDenied: false,
+    };
   }
   if (request.format === ContentFormat.Carousel) return createCarousel(token, accountId, request);
   if (request.format === ContentFormat.Reel) {
@@ -167,7 +173,8 @@ export const publishContainer = (
 ): Promise<MetaResult<{ id: string }>> =>
   graphPost(
     `${GRAPH_BASE}/${accountId}/media_publish`,
-    { creation_id: containerId, access_token: token },
+    token,
+    { creation_id: containerId },
     idSchema,
   );
 

@@ -65,16 +65,16 @@ The channel stays the single place where the account is connected and configured
 
 > **2026-12-27:** rewritten for Unified Login (section 13), as built in code. Nothing was run against Meta.
 
-**Connect.** Button "Conectar ao Instagram" opens `facebook.com/dialog/oauth` with the Facebook Login for Business configuration (`client_id`, `config_id`, `redirect_uri` = `META_REDIRECT_URI`, `response_type=code`, `override_default_response_type=true`, `state`; never `scope`, the configuration holds the permissions). The callback page calls a server function that exchanges the code once, lists the accounts granted to the token (`/me/assigned_instagram_accounts`), chooses the channel's account (decision U2: the only one granted, or the only one whose username matches the handle in the channel's name, Instagram URL or external id; otherwise `instagram_account_not_identified` and nothing is stored), reads its username, name and follower count, reads the granted permissions when Meta answers, stores the connection and returns to the tab. The state parameter is signed and expires (SEC-9). The API has no account type field, so the app does not check that the account is professional.
+**Connect.** Button "Conectar ao Instagram" opens `facebook.com/dialog/oauth` with the Facebook Login for Business configuration (`client_id`, `config_id`, `redirect_uri` = `META_REDIRECT_URI`, `response_type=code`, `override_default_response_type=true`, `state`; never `scope`, the configuration holds the permissions). The callback page calls a server function that exchanges the code once, lists the accounts granted to the token (`/me/assigned_instagram_accounts`), chooses the account that matches the channel's identifier (decision U2, section 9; otherwise `instagram_account_mismatch`, or `instagram_account_not_identified` when the channel has no profile link or external id, and nothing is stored; a different account on a connected channel is `channel_account_change_blocked`), and reads its username, name and follower count, reads the granted permissions when Meta answers, stores the connection and returns to the tab with a message naming the @username. The state parameter is signed and expires (SEC-9). The API has no account type field, so the app does not check that the account is professional.
 
-**Store the token (D1).** The Business Integration System User token is stored in `channel_connections`, **encrypted** (AES-256-GCM in the server with `CHANNEL_TOKEN_KEY`), decrypted only inside a server-only module that uses the service-role client (SEC-5). It is never returned to the browser, never logged and never put in audit metadata (SEC-4, SEC-12). The configuration is set to never expire (decision U1) and nothing renews a token; if the code exchange returns `expires_in`, that expiry is stored. The client authorizes again only when the token stops working (access removed, password or permission changes) or its stored expiry passes.
+**Store the token (D1).** The Business Integration System User token is stored in `channel_connections`, **encrypted** (AES-256-GCM in the server with `CHANNEL_TOKEN_KEY`), decrypted only inside a server-only module that uses the service-role client (SEC-5). It is never returned to the browser, never logged and never put in audit metadata (SEC-4, SEC-12). The configuration is set to never expire (decision U1) and nothing renews a token; if the code exchange returns a positive `expires_in`, that expiry is stored, otherwise the expiry is unknown. The client authorizes again only when the token stops working (access removed, password or permission changes) or its stored expiry passes.
 
 **Configure (what the panel shows and lets the team set):**
 
 | Block | Content |
 |---|---|
 | Account | Username, name, follower count (read from Instagram, read-only); "Atualizar dados" |
-| Connection | Status (`active`, `expiring`, `expired`, `revoked`), connected by and when, expiry ("Sem validade" when the token has none), permissions granted and missing ("Não informadas pelo Instagram" when Meta did not say), button "Testar conexão", "Reconectar", "Desconectar" (deletes the token) |
+| Connection | Status (`active`, `expiring`, `expired`, `revoked`), connected by and when, expiry ("Não informado pelo Instagram" when Meta did not send one; the app never claims the token does not expire), permissions granted and missing ("Não informadas pelo Instagram" when Meta did not say), button "Testar conexão", "Reconectar", "Desconectar" (deletes the stored token; the confirmation warns that access must also be removed in Meta) |
 | Publishing | "Publicar automaticamente" on/off for the channel (the default for new channel rows), today's quota read from `content_publishing_limit`, the lateness window (section 6) |
 | Metrics | "Coletar métricas" on/off (default on), last collection and its result |
 | History | Last connection events and the last failures (codes only) |
@@ -233,7 +233,7 @@ All the questions of the proposal were answered on 2026-10-26 by taking the reco
 | A11 | Posts made outside Aura Creative are collected; whether the client sees them is chosen per report (block "Melhores posts") |
 | A12 | Free Supabase plan accepted only for development |
 | U1 | 2026-12-27: the token **never expires**. No renewal call; the expiry is optional and stored only when the code exchange returns `expires_in` |
-| U2 | 2026-12-27: **no account picker**. Connect when exactly one account is granted, or exactly one username matches the channel's handle; otherwise refuse |
+| U2 | 2026-12-27, **changed the same day** (security review): **no account picker**, and a granted account is connected **only when it matches the channel's identifier**; a single granted account is not enough. The strongest identifier present decides: a numeric external id equal to the account id, else the handle of the `instagram.com` profile link, else the external id as a handle, else the profile name. A stronger identifier that does not match refuses the connection. A channel already connected refuses a different account until it is disconnected (`channel_connection_store`) |
 | D1 | The access token is stored encrypted in `channel_connections`; disconnecting **deletes** it (a hard delete on purpose: the token must not outlive the connection; the audit events `channel.connected`, `channel.disconnected` and `channel.connection_lost` keep the trace, and the metrics and publication history stays with the channel) |
 
 ## 10. Risks
@@ -292,6 +292,20 @@ All the questions of the proposal were answered on 2026-10-26 by taking the reco
 
 **Not proven:** no call to Meta was made. The authorization screen and its `state` and `override_default_response_type`, the shape of the code exchange, the account list, profile, permissions, publishing and insights calls, whether `appsecret_proof` is required, and the screens in a browser (section 13.5).
 
+### 2026-12-27, security review fixes
+
+**Migration:** `20261227110000_channel_connection_review_fixes.sql` (`channel_connection_store` raises `channel_account_change_blocked`; column `channel_connections.last_metrics_attempt_at`; service function `metrics_collection_attempted`; `metrics_collect_targets` orders by the last attempt). **Not applied to any remote database.** `database.types.ts` regenerated with `npm run db:types:offline` (the new function had to be typed).
+
+**Changes:** U2 (section 9) and the success message with the @username; a failing connection no longer blocks the metrics of the others (each attempt is recorded and the oldest attempt goes first); database errors when reading a secret or marking a connection no longer expire a healthy connection and make the job report `ok: false`; an account list that could not be read to the end is a failure; `expires_in` null is accepted; `META_REDIRECT_URI` must end with `/admin/marketing/instagram/callback`; the disconnect confirmation warns that access must also be removed in Meta.
+
+**Permission errors** (Graph codes 10, 200 to 299, and 100 with subcode 33) mark the connection `expired` **only** when they come from reading the connected account itself (collection and "Testar conexão"). The same codes from insights, media or publishing calls can concern one object or one permission, so they do not expire the connection.
+
+**Revocation in Meta:** disconnecting only deletes the stored token. Meta documents `GET /oauth/revoke` for [system user tokens of a business](https://developers.facebook.com/docs/business-management-apis/system-users/install-apps-and-generate-tokens), but the page does not say that it applies to Business Integration System User tokens of Facebook Login for Business, nor what happens to other channels of the same client, and `DELETE /{user-id}/permissions` would remove the app for the whole system user. So the app calls neither; a person removes the access in the Meta business settings.
+
+**Tokens in requests:** `Authorization: Bearer` is used where Meta documents it (`POST /<IG_ID>/media` and `/media_publish`). The reads keep `access_token` in the query string and the code exchange stays a `GET` with `client_secret` in the query, because those are the only documented forms read; the app logs only the path, never the query.
+
+**Not proven:** nothing was run against Meta or in a browser; build not run and e2e not written, by owner decision (resources).
+
 ## 13. Plan: move the connection to Unified Login (2026-12-27)
 
 **Decision (replaces A4):** the Instagram connection uses the **Instagram API with Unified Login** (Facebook Login for Business with `config_id`, host `graph.facebook.com`). Reason: the agency's Meta app only offers Unified Login; the "API setup with Instagram login" page does not exist for it. **Built in code on 2026-12-27** (section 12); never run against Meta.
@@ -315,14 +329,14 @@ Kept as is: the channel screens and actions, the encrypted token, the two-phase 
 | ID | Question | Decision | Cost of the alternative |
 |---|---|---|---|
 | U1 | Token expiry in the Meta configuration | **Never expires.** No renewal call; the expiry is nullable and stored only if the exchange returns `expires_in`. The token is still deleted on disconnect, and a failed call marks the connection expired | 60 days: renewal calls `system_user_access_tokens`, which needs the extra permission `business_management` (one more App Review item) and `appsecret_proof` |
-| U2 | The client authorizes more than one Instagram account | **No picker.** Connect when exactly one account is granted, or exactly one username matches the channel's handle (name, Instagram URL or external id); otherwise refuse and ask to authorize only the channel's account | A picker needs somewhere to hold the token between the two steps (new table) and a new screen |
+| U2 | The client authorizes more than one Instagram account, or the wrong one | **No picker.** Connect only when a granted account matches the channel's identifier (order in section 9); a single granted account is not enough; a different account is refused until the person disconnects. **Changed 2026-12-27** after the security review (it first accepted any single granted account) | A picker needs somewhere to hold the token between the two steps (new table) and a new screen |
 
 ### 13.3 Steps (all built on 2026-12-27)
 
 1. **Configuration.** `env.server.ts` reads the `META_*` variables; `META_REDIRECT_URI` is the redirect URI. `.env.example` must list them without values and drop the `INSTAGRAM_*` ones (**pending, edited by a person**).
 2. **Adapter.** `lib/shared/social/`: `instagram.server.ts` (authorization URL, code exchange, account list and profile), `graph.server.ts` (host and version), `scopes.ts`. Unit tests with a faked `fetch`.
-3. **Connection.** `connection.functions.ts` applies U2; new error code for "no single account" added to the registry first.
-4. **Expiry (U1).** Forward migration: `token_expires_at` nullable and accepted as null by `channel_connection_store`; `connection-schemas.ts` and the connection panel show "Sem validade"; `channel-connections.server.ts` stops calling a refresh. pgTAP 26 updated.
+3. **Connection.** `connection.functions.ts` applies U2; error codes for "no matching account" added to the registry first.
+4. **Expiry (U1).** Forward migration: `token_expires_at` nullable and accepted as null by `channel_connection_store`; `connection-schemas.ts` and the connection panel show the expiry as not informed; `channel-connections.server.ts` stops calling a refresh. pgTAP 26 updated.
 5. **Metrics.** Check every metric name of `instagram-insights.server.ts` against v27.0.
 6. **Documents.** `data-model.md`, `functions.md`, `error-codes.md`, section 5 of this document.
 

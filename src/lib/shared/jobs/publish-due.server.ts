@@ -79,6 +79,7 @@ const Outcome = {
   Published: "published",
   Failed: "failed",
   Waiting: "waiting",
+  Unreadable: "unreadable",
 } as const;
 type Outcome = (typeof Outcome)[keyof typeof Outcome];
 
@@ -135,9 +136,18 @@ const handleFailure = async (
   return Outcome.Waiting;
 };
 
+const withoutSecret = (
+  context: Context,
+  item: WorkItem,
+  code: PublishErrorCode,
+): Promise<Outcome> =>
+  code === PublishErrorCode.Unavailable && !isStuck(item)
+    ? Promise.resolve(Outcome.Unreadable)
+    : markFailed(context, item, { code, provider: "secret" });
+
 const begin = async (context: Context, item: WorkItem): Promise<Outcome> => {
   const secret = await readConnectionSecret(context.admin, context.config, item.channel_id);
-  if (!secret.ok) return markFailed(context, item, { code: secret.code, provider: "secret" });
+  if (!secret.ok) return withoutSecret(context, item, secret.code);
   const { token, accountId } = secret.secret;
 
   const ordered = [...item.media].sort((left, right) => left.position - right.position);
@@ -177,7 +187,7 @@ const begin = async (context: Context, item: WorkItem): Promise<Outcome> => {
 
 const finish = async (context: Context, item: WorkItem, containerId: string): Promise<Outcome> => {
   const secret = await readConnectionSecret(context.admin, context.config, item.channel_id);
-  if (!secret.ok) return markFailed(context, item, { code: secret.code, provider: "secret" });
+  if (!secret.ok) return withoutSecret(context, item, secret.code);
   const { token, accountId } = secret.secret;
 
   const status = await getContainerStatus(token, containerId);
@@ -255,6 +265,7 @@ export const runPublishDue = async (): Promise<PublishDueResult> => {
     if (outcome === Outcome.Published) result.published += 1;
     if (outcome === Outcome.Failed) result.failed += 1;
     if (outcome === Outcome.Waiting) result.waiting += 1;
+    if (outcome === Outcome.Unreadable) result.ok = false;
   }
   return result;
 };

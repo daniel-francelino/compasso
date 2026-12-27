@@ -32,15 +32,21 @@ export const runChannelExpiry = async (): Promise<ExpiryResult> => {
 
   for (const connection of due.data) {
     if (msBetween(nowDate(), connection.token_expires_at) <= 0) {
-      await markConnectionLost(admin, connection.channel_id);
-      result.expired += 1;
+      const lost = await markConnectionLost(admin, connection.channel_id);
+      result.ok = result.ok && lost;
+      result.expired += lost ? 1 : 0;
       continue;
     }
-    await admin.rpc("channel_connection_failed", {
+    const warned = await admin.rpc("channel_connection_failed", {
       p_channel: connection.channel_id,
       p_status: ConnectionStatus.Expiring,
       p_code: null,
     });
+    if (warned.error) {
+      logError("channel expiry: could not warn", warned.error.code);
+      result.ok = false;
+      continue;
+    }
     result.expiring += 1;
   }
   return result;

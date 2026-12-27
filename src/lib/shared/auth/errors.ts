@@ -341,7 +341,17 @@ const catalog: Record<string, CatalogEntry> = {
   instagram_account_not_identified: {
     category: ErrorCode.Invalid,
     message:
-      "Não foi possível identificar a conta do Instagram deste canal. Autorize somente a conta deste canal e tente de novo.",
+      "Nenhuma conta autorizada corresponde a este canal. Preencha o link do perfil do Instagram no canal e tente de novo.",
+  },
+  instagram_account_mismatch: {
+    category: ErrorCode.Invalid,
+    message:
+      "A conta autorizada não é a deste canal. Confira o link do perfil no canal e autorize a conta certa.",
+  },
+  channel_account_change_blocked: {
+    category: ErrorCode.Conflict,
+    message:
+      "Este canal já está conectado a outra conta do Instagram. Desconecte antes de conectar uma conta diferente.",
   },
   connection_missing: {
     category: ErrorCode.Invalid,

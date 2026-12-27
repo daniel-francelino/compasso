@@ -10,6 +10,7 @@ export type MetaFailure = {
   code: PublishErrorCode;
   provider: string;
   transient: boolean;
+  accessDenied: boolean;
 };
 
 export type MetaResult<T> = { ok: true; data: T } | MetaFailure;
@@ -28,16 +29,34 @@ const RATE_LIMIT_CODES = new Set([4, 17, 32, 613]);
 const TOKEN_CODES = new Set([102, 190]);
 const MEDIA_DOWNLOAD_CODES = new Set([9004, 9007]);
 const MAX_POSTS_SUBCODE = 2207042;
+const PERMISSION_CODE = 10;
+const PERMISSION_CODES_FROM = 200;
+const PERMISSION_CODES_TO = 299;
+const OBJECT_CODE = 100;
+const OBJECT_ACCESS_SUBCODE = 33;
 const PROVIDER_LIMIT = 200;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_SERVER_ERROR = 500;
 
-const failure = (code: PublishErrorCode, provider: string, transient: boolean): MetaFailure => ({
+const failure = (
+  code: PublishErrorCode,
+  provider: string,
+  transient: boolean,
+  accessDenied = false,
+): MetaFailure => ({
   ok: false,
   code,
   provider: provider.slice(0, PROVIDER_LIMIT),
   transient,
+  accessDenied,
 });
+
+const isAccessError = (code: number | undefined, subcode: number | undefined): boolean => {
+  if (code === undefined) return false;
+  if (code === OBJECT_CODE) return subcode === OBJECT_ACCESS_SUBCODE;
+  const inRange = code >= PERMISSION_CODES_FROM && code <= PERMISSION_CODES_TO;
+  return code === PERMISSION_CODE || inRange;
+};
 
 export const classifyFailure = (status: number, body: unknown): MetaFailure => {
   const parsed = errorBodySchema.safeParse(body);
@@ -57,7 +76,7 @@ export const classifyFailure = (status: number, body: unknown): MetaFailure => {
     return failure(PublishErrorCode.MediaNotReady, provider, false);
   }
   if (status >= HTTP_SERVER_ERROR) return failure(PublishErrorCode.Unavailable, provider, true);
-  return failure(PublishErrorCode.Rejected, provider, false);
+  return failure(PublishErrorCode.Rejected, provider, false, isAccessError(code, subcode));
 };
 
 const respond = async <T>(
@@ -96,6 +115,7 @@ export const graphGet = async <T>(
 
 export const graphPost = async <T>(
   url: string,
+  token: string,
   params: Record<string, string>,
   schema: z.ZodType<T>,
 ): Promise<MetaResult<T>> => {
@@ -103,7 +123,10 @@ export const graphPost = async <T>(
   try {
     const response = await fetch(target, {
       method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/x-www-form-urlencoded",
+      },
       body: new URLSearchParams(params),
     });
     return await respond(response, target.pathname, schema);

@@ -139,7 +139,9 @@ Columns: **Code** · **Category** · **pt-BR message** · **Raised by**.
 | Code | Category | Message (pt-BR) | Raised by |
 |---|---|---|---|
 | `channel_account_in_use` | invalid | "Esta conta do Instagram já está conectada a outro canal." | channel_connection_store |
-| `instagram_account_not_identified` | invalid | "Não foi possível identificar a conta do Instagram deste canal. Autorize somente a conta deste canal e tente de novo." | `completeInstagramConnection` |
+| `instagram_account_not_identified` | invalid | "Nenhuma conta autorizada corresponde a este canal. Preencha o link do perfil do Instagram no canal e tente de novo." | `completeInstagramConnection` |
+| `instagram_account_mismatch` | invalid | "A conta autorizada não é a deste canal. Confira o link do perfil no canal e autorize a conta certa." | `completeInstagramConnection` |
+| `channel_account_change_blocked` | conflict | "Este canal já está conectado a outra conta do Instagram. Desconecte antes de conectar uma conta diferente." | channel_connection_store |
 | `connection_missing` | invalid | "Conecte o canal ao Instagram antes de publicar automaticamente." | channel_row_set_publish_mode, channel_row_publish_now, publish_work (stored) |
 | `connection_expired` | denied | "A conexão com o Instagram expirou. Reconecte o canal." | publish_work, collectors (stored) |
 | `format_not_supported` | invalid | "Este formato ainda não pode ser publicado automaticamente." | channel_row_set_publish_mode, publishing job (stored) |

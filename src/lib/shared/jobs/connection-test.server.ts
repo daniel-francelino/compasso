@@ -1,5 +1,6 @@
 import { instagramConfig } from "@/lib/shared/env.server";
 import {
+  dropUndecryptable,
   markConnectionLost,
   readConnectionSecret,
 } from "@/lib/shared/jobs/connection-token.server";
@@ -19,15 +20,17 @@ export const probeConnection = async (
   if (config === null) return invalid(NOT_CONFIGURED);
   const admin = adminClient();
   const secret = await readConnectionSecret(admin, config, channelId);
+  if (!secret.ok && secret.code === PublishErrorCode.Unavailable) return invalid(FAILED);
   if (!secret.ok) {
-    await markConnectionLost(admin, channelId);
+    await dropUndecryptable(admin, channelId, secret.code);
     return invalid(LOST);
   }
   const profile = await getProfile(secret.secret.token, secret.secret.accountId);
   if (profile.ok) {
     return { ok: true, username: profile.data.username, followers: profile.data.followersCount };
   }
-  if (profile.code !== PublishErrorCode.ConnectionExpired) return invalid(FAILED);
+  const lost = profile.code === PublishErrorCode.ConnectionExpired || profile.accessDenied;
+  if (!lost) return invalid(FAILED);
   await markConnectionLost(admin, channelId);
   return invalid(LOST);
 };

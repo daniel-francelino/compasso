@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AppRoute } from "@/lib/shared/routes";
 
 const serverEnvSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
@@ -43,7 +44,10 @@ const instagramEnvSchema = z.object({
   appId: z.string().min(1),
   appSecret: z.string().min(1),
   configId: z.string().min(1),
-  redirectUri: z.string().url(),
+  redirectUri: z
+    .string()
+    .url()
+    .refine((value) => new URL(value).pathname.endsWith(AppRoute.InstagramCallback)),
   tokenKey: z.string().min(1),
 });
 

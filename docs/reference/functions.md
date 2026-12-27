@@ -247,7 +247,7 @@ Specified in [../modules/instagram-publishing.md](../modules/instagram-publishin
 | SQL function | Server function | Act. | Audit | Notif. | Errors |
 |---|---|---|---|---|---|
 | `channel_connection_list(p_brand)` | `listChannelConnections` | `channels.view` + brand link | — (never returns the token) | — | `not_found` |
-| `channel_connection_store(p_channel, p_actor, p_account jsonb, p_token_encrypted, p_expires_at, p_scopes)` | `completeInstagramConnection` (code exchange, choice of the account, encryption; `instagram_account_not_identified` when no single account fits). `p_expires_at` null = no expiry, through `storeConnection` in `lib/shared/jobs/connection-store.server.ts`. **Service only** (no grant to `authenticated`): the account id comes from Meta, never from the client, and the function re-checks `channels.connect` and the brand link for `p_actor` | service | `channel.connected` | — | `channel_archived`, `channel_account_in_use`, `invalid_input`, `not_found`, `denied` |
+| `channel_connection_store(p_channel, p_actor, p_account jsonb, p_token_encrypted, p_expires_at, p_scopes)` | `completeInstagramConnection` (code exchange, choice of the account, encryption; `instagram_account_mismatch` or `instagram_account_not_identified` when no granted account matches the channel). `p_expires_at` null = expiry not informed, through `storeConnection` in `lib/shared/jobs/connection-store.server.ts`. **Service only** (no grant to `authenticated`): the account id comes from Meta, never from the client, and the function re-checks `channels.connect` and the brand link for `p_actor` | service | `channel.connected` | — | `channel_archived`, `channel_account_in_use`, `channel_account_change_blocked`, `invalid_input`, `not_found`, `denied` |
 | `channel_connection_settings(p_channel, p_auto_publish_default, p_collect_metrics, p_expected_version)` | `saveConnectionSettings` | `channels.connect` | `channel.updated` | — | `conflict`, `not_found` |
 | `channel_connection_disconnect(p_channel)` | `disconnectChannel` | `channels.connect` | `channel.disconnected` | — | `publish_in_progress`, `not_found` |
 | `channel_connection_secret(p_channel)`, `channel_connections_to_renew(p_within_days)` | read by the jobs (`runChannelExpiry` lists with the second: active connections expiring in the window, and active or expiring ones already expired) | service | — | — | — |
@@ -286,11 +286,11 @@ Specified in [../modules/instagram-publishing.md](../modules/instagram-publishin
 | `metrics_report_withdraw(p_report)` | `withdrawMetricReport` | `metrics.report` | `metrics_report.withdrawn` | — | `transition_not_allowed` |
 | `dashboard_metrics_report_due(p_brands)` | `getReportsDue` | `metrics.report` | — | — | `denied` |
 | `portal_metrics_report_list(p_brand)`, `portal_metrics_report_get(p_report)` | `portalListMetricReports`, `portalGetMetricReport` | `metrics.portal_view` + portal member | — | — | `denied`, `not_found` |
-| `metrics_collect_targets()`, `metrics_store_daily`, `metrics_store_audience`, `metrics_store_media`, `metrics_media_due`, `metrics_store_post`, `metrics_collection_done` | `runCollectMetrics` | service | — | — | `invalid_input`, `not_found` |
+| `metrics_collect_targets()`, `metrics_store_daily`, `metrics_store_audience`, `metrics_store_media`, `metrics_media_due`, `metrics_store_post`, `metrics_collection_attempted(p_channel)` (records the attempt before collecting), `metrics_collection_done` | `runCollectMetrics` | service | — | — | `invalid_input`, `not_found` |
 | `metrics_snapshot_for_portal(p_snapshot, p_blocks)` | — | internal | — | — | — |
 | `metrics_assert_read`, `metrics_totals`, `metrics_report_json`; triggers `metric_reports_guard`, `metric_reports_no_delete` | — | internal | — | — | `report_already_published` |
 | — | `testChannelConnection` (checks the brand link with the caller's client, then `probeConnection` in `lib/shared/jobs/connection-test.server.ts` reads the stored token with the service role) | `channels.connect` | — | — | `not_found` |
-| — | server route `/api/cron/publish-due` | `CRON_SECRET` | runs the publishing, token renewal and metrics collection jobs | — | — |
+| — | server route `/api/cron/publish-due` | `CRON_SECRET` | runs the publishing, token expiry and metrics collection jobs | — | — |
 
 ## 9c. Client feedback (module: feedback)
 

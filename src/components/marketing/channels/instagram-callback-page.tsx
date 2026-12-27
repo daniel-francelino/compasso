@@ -39,7 +39,7 @@ export function InstagramCallbackPage({
           return;
         }
         await queryClient.invalidateQueries({ queryKey: QueryKey.Channels.all(result.brandId) });
-        toast.success("Instagram conectado.");
+        toast.success(`Instagram @${result.username} conectado.`);
         await navigate({
           to: "/admin/marketing/brands/$brandId/channels",
           params: { brandId: result.brandId },
