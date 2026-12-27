@@ -287,7 +287,7 @@ Specified in [../modules/instagram-publishing.md](../modules/instagram-publishin
 
 | SQL function | Server function | Act. | Audit | Notif. | Errors |
 |---|---|---|---|---|---|
-| `metrics_overview`, `metrics_top_posts` (`p_app_only` default false; rows carry `measuring` and `typical`), `metrics_breakdown`, `metrics_audience`, `metrics_plan_summary`, `metric_marks_list` | `getMetricsAnalysis` | `metrics.view` + brand link | — | — | `invalid_input`, `not_found` |
+| `metrics_overview`, `metrics_top_posts` (`p_app_only` default false; rows carry `measuring` and `typical`; posts and stories are ranked apart, each up to `p_limit`), `metrics_breakdown`, `metrics_audience`, `metrics_plan_summary`, `metric_marks_list` | `getMetricsAnalysis` | `metrics.view` + brand link | — | — | `invalid_input`, `not_found` |
 | `metric_mark_save(p_mark jsonb)` | `saveMetricMark` | `metrics.report` | `metric_mark.created`, `metric_mark.updated` | — | `invalid_input`, `conflict`, `not_found` |
 | `metric_mark_delete(p_mark)` | `deleteMetricMark` | `metrics.report` | `metric_mark.deleted` | — | `not_found` |
 | `metrics_report_list(p_brand)`, `metrics_report_get(p_report)` | `listMetricReports`, `getMetricReport` | `metrics.view` + brand link | — | — | `not_found` |
@@ -298,7 +298,7 @@ Specified in [../modules/instagram-publishing.md](../modules/instagram-publishin
 | `metrics_report_withdraw(p_report)` | `withdrawMetricReport` | `metrics.report` | `metrics_report.withdrawn` | — | `transition_not_allowed` |
 | `dashboard_metrics_report_due(p_brands)` | `getReportsDue` | `metrics.report` | — | — | `denied` |
 | `portal_metrics_report_list(p_brand)`, `portal_metrics_report_get(p_report)` | `portalListMetricReports`, `portalGetMetricReport` | `metrics.portal_view` + portal member | — | — | `denied`, `not_found` |
-| `metrics_collect_targets()`, `metrics_store_daily`, `metrics_store_audience`, `metrics_store_media`, `metrics_media_due` (posts of the last 90 days missing the measurement of their current age), `metrics_store_post`, `metrics_collection_attempted(p_channel)` (claims the channel: true at most once every 10 minutes), `metrics_collection_note(p_channel, p_error)` (records or clears the last problem), `metrics_collection_done` | `runCollectMetrics` | service | — | — | `invalid_input`, `not_found` |
+| `metrics_collect_targets()`, `metrics_store_daily`, `metrics_store_audience`, `metrics_store_media`, `metrics_media_due` (posts of the last 90 days, never stories, missing the measurement of their current age), `metrics_store_post` (writes once per age; `story_final` is merged with each later non-empty reading), `metrics_collection_attempted(p_channel)` (claims the channel: true at most once every 10 minutes), `metrics_collection_note(p_channel, p_error)` (records or clears the last problem), `metrics_collection_done` | `runCollectMetrics` | service | — | — | `invalid_input`, `not_found` |
 | `metrics_snapshot_for_portal(p_snapshot, p_blocks)` (overview limited to the chosen blocks), `metrics_pick_keys`, `metrics_sentences_valid` | — | internal | — | — | — |
 | `metrics_assert_read`, `metrics_totals`, `metrics_report_json`; triggers `metric_reports_guard`, `metric_reports_no_delete` | — | internal | — | — | `report_already_published` |
 | — | `testChannelConnection` (checks the brand link with the caller's client, then `probeConnection` in `lib/shared/jobs/connection-test.server.ts` reads the stored token with the service role) | `channels.connect` | — | — | `not_found` |

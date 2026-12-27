@@ -176,7 +176,8 @@ Use the **verb + object** form for primary buttons; short verbs in row menus. On
 | Comparação do período / Indicador / Atual / Anterior / Mudança / Dias com dados | Analysis screen | The team table behind the tiles |
 | Sem dados | Metric tiles and table | No measurement; never shown as zero |
 | Dados de X dos Y dias / Dados a partir de dd/mm/aaaa / Última coleta em… / Dados parciais: o Instagram ainda está atualizando os últimos dias. | Data health line | What the numbers cover |
-| Ainda medindo | Best posts | Post younger than 7 days, listed without a position |
+| Ainda medindo | Best posts | Post younger than 7 days, or story still live (24 hours), listed without a position |
+| Stories / Respostas / Navegações / Story sem legenda | Best posts | The list of ended stories, ranked apart from the posts; replies and taps of a story; a story has no caption |
 | Resultado típico do período / acima do típico / perto do típico / abaixo do típico | Best posts | Comparison with the median of the measured posts |
 | O que fazer a seguir | Analysis screen | Up to three tests suggested by fixed rules |
 | Resumo em uma frase / Usar sugestões / Voltar ao texto automático | Report builder | Edit the generated text and next steps |

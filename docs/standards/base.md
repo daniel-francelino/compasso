@@ -38,7 +38,7 @@ Search these locations first. If a row says "forbidden", using that alternative 
 |---|---|---|
 | **Audit of business actions** | SQL function `audit_write(...)` called inside the transactional function of the operation; constants `AuditAction` in `lib/shared/audit/actions.ts`; table `audit_events`; one screen `/admin/settings/audit` ([../modules/audit.md](../modules/audit.md)) | Inserting into `audit_events` directly; a second audit table; audit written from the client; free-text action names; audit logic duplicated per module |
 | **Audit of access** | `profile_audit` and `role_audit`, written by the access functions | Mixing access events into `audit_events` or business events into these |
-| **Logging** | `logError` (`lib/shared/logger.ts`) | `console.*`, any other logger |
+| **Logging** | `logError` and, for the steps of an integration flow, `logInfo` (`lib/shared/logger.ts`); never a token, secret, code, query string or request body | `console.*`, any other logger |
 | **Result and errors** | `Result<T>`, `fail`, `parseOutput` in `lib/shared/server-utils.ts`; messages in `lib/shared/auth/errors.ts` | A new `Result` type, `throw` for expected failures, error text compared with `includes` |
 | **Permissions (TS)** | `Action.Module.Verb`, `can`, `<Can>`, `requireAction`, `requireActionServer` | String literals like `"content.update"`, role-name checks (`role === "manager"`) |
 | **Permissions (SQL)** | `has_action('x')` + `can_access_brand(brand_id)` / `is_external_brand_member(...)` | Role checks, `auth.jwt()` claims, `user_metadata` |

@@ -179,14 +179,15 @@ The metrics screen is a future module, specified in [metrics.md](metrics.md) (ch
 | Audience (age, gender, city, country, when followers are online) | Demographics insights (only with 100+ followers) | Weekly snapshot | `channel_audience_snapshot` (`channel_id`, `brand_id`, `captured_on`, `dimension`, `breakdown jsonb`) |
 | Per post: reach, views, likes, comments, saves, shares, interactions; for video also plays and watch time | Media insights, `period=lifetime` | At 1 hour, 24 hours, 7 days and 30 days after publication, for posts Aura Creative published **and** for posts published outside it (a sync of the recent media list) | `content_channel_metrics` (`channel_id`, `brand_id`, `external_media_id`, `content_channel_id` nullable, `captured_at`, `age_bucket`, `metrics jsonb`) |
 | Post catalogue (permalink, type, caption, date, thumbnail URL) | Media list | With each sync | `channel_media_index` (`channel_id`, `brand_id`, `external_media_id`, `permalink`, `media_type`, `posted_at`, `caption_excerpt`); thumbnails are **not** stored (Meta's URLs expire) |
-| Stories | Story insights | Only inside Meta's short window (see below); webhook only with Facebook Login | Same `content_channel_metrics`, `age_bucket` `story_final` |
+| Stories | `GET /<IG_ID>/stories`, then story insights (reach, views, replies, shares, interactions, navigation, follows, profile visits; no likes, comments or saves) | Every collection while the story is live (24 hours); no webhook | `content_channel_metrics`, `age_bucket` `story_final`: the one row that is updated, so the last reading before the story expires is the one kept |
 | Comments and mentions (counts) | Account insights | Daily count only | `channel_metric_daily` |
 
 Rules:
 
 - **Link results to content.** A post that Aura Creative published keeps `content_channel_id`, so the screen can show "this approved content, published on this date, got these results" and compare formats, days and hours. This is the data that is unique to the product.
 - **Posts published outside Aura Creative** are indexed too (the client keeps posting by hand); they have no `content_channel_id`.
-- **History is append-only** (GOLD-8): snapshots are never edited; a metric that Meta later revises is a new row.
+- **History is append-only** (GOLD-8): snapshots are never edited. The one exception is `story_final` (decided 2026-12-27): it is the running reading of a live story and stops changing when the story expires; an empty reading erases nothing.
+- **Fewer than 5 viewers:** Meta answers code 10 "Not enough viewers". It is not a permission problem: nothing is stored, the connection is untouched and the next collection asks again.
 - **Empty is not zero.** Meta returns an empty set when data is unavailable; the screen shows "Sem dados" and the tables store no row.
 - **Storage is small**: a few hundred rows per account per month; no files. Keep everything; decide any retention later.
 - **Minimal personal data** (SEC-12): only aggregates. Audience is aggregated by Meta; nothing about individual followers or commenters is collected.
@@ -392,6 +393,18 @@ All the questions of the proposal were answered on 2026-10-26 by taking the reco
 
 **Checks:** `lint`, `typecheck`, `format:check`, `test`, `db:verify` (PGlite), `check:consistency`, `check:docs`. Build not run and e2e not written, by owner decision (resources). **Not proven:** any screen in a browser, `CopyObject` on the real R2, the migrations on a real Supabase, any call to Meta.
 
+### 2026-12-27, story metrics (I10), safe logs and the first-connection script
+
+**Migrations:** `20261231160000_metrics_story_collection.sql` (metric keys `replies` and `navigation`; `story_final` keeps the last reading; stories left out of the post measurements, of the post count and of the weekday and hour groups; ranked apart and after 24 hours; the client report takes three posts and, apart, three stories) and `20261231170000_metrics_story_metric_keys.sql` (the same `CHECK`, written in the form `check:consistency` reads). **Not applied to any remote database.** Apply before deploying the code: without them a story keeps its first reading.
+
+**Code:** `lib/shared/social/` (`instagram-insights.server.ts` `fetchStories`, `fetchStoryMetrics`; `graph.server.ts` logs each failed call; `meta-log.ts` cleans Meta's message, also in `publish_attempts.provider_error`), `lib/shared/jobs/collect-metrics.server.ts` (stories are read first, oldest first), `lib/shared/logger.ts` (`logInfo`), `lib/marketing/channels/connection.functions.ts` (one line per connection step), `components/shared/metrics/top-posts.tsx`. **Tests:** pgTAP `28_metrics`; Vitest `graph.server`, `collect-metrics.server`.
+
+**Decisions taken while building:** the navigation breakdown (`story_navigation_action_type`) is not asked, only the total; a refused `/stories` listing is shown as "Sem permissão" or "O Instagram não respondeu" and does not stop the rest of the collection; the client report still shows only posts and stories made in Aura Creative (metrics decision N4).
+
+**Checks:** `lint`, `typecheck`, `format:check`, `test` (488 Vitest), `db:verify` (1342 assertions, PGlite), `check:consistency`, `check:docs` pass. Build not run and e2e not written, by owner decision (resources).
+
+**Not proven:** any call to Meta (the `/stories` fields, the story metric names and response shape, the "Not enough viewers" message, whether a published story keeps the id returned by `media_publish`, so that it is linked to its content), the screens in a browser, the migrations on a real Supabase. A story is only kept if the job runs while it is live: with the daily backup run alone (I5) most stories are read once or missed.
+
 ## 13. Plan: move the connection to Unified Login (2026-12-27)
 
 **Decision (replaces A4):** the Instagram connection uses the **Instagram API with Unified Login** (Facebook Login for Business with `config_id`, host `graph.facebook.com`). Reason: the agency's Meta app only offers Unified Login; the "API setup with Instagram login" page does not exist for it. **Built in code on 2026-12-27** (section 12); never run against Meta.
@@ -426,7 +439,7 @@ Kept as is: the channel screens and actions, the encrypted token, the two-phase 
 5. **Metrics.** Check every metric name of `instagram-insights.server.ts` against v27.0.
 6. **Documents.** `data-model.md`, `functions.md`, `error-codes.md`, section 5 of this document.
 
-Out of this plan, after it: "Publicar agora" accepting unapproved content, the publishing section hidden when the channel is not connected, the JPEG derivative and the one-minute trigger (I5).
+Left out of this plan, and where each stands (2026-12-27): "Publicar agora" still **requires an approved content** (section 5.5) and nothing publishes unapproved content; the publishing section is **not** hidden when the channel is not connected, it gives the reason and the button to connect (section 5.5, "Publishing block"); the JPEG copy is built (section 5.2); the one-minute trigger is still pending (I5).
 
 ### 13.4 Needed from people
 
@@ -442,6 +455,48 @@ The response of the code exchange (and whether it has `expires_in`), `state` and
 ### 13.6 Proof
 
 `lint`, `typecheck`, `format:check`, `test`, `db:verify`, `check:consistency`, `check:docs`. Build not run and e2e not written, by owner decision (resources). **Only a real connection can prove the flow.**
+
+## 14. First real connection test (pending item I7)
+
+Nothing below was ever run against Meta: "expected" means what the code and Meta's documents say. Run it on the agency's own test account, in this order, and stop at the first step that fails.
+
+### 14.1 Before starting
+
+| Check | How |
+|---|---|
+| Database | All migrations applied to the project the app uses, including `20261231160000` and `20261231170000` (story metrics), **before** the code that uses them is deployed |
+| Variables (I4) | `META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID`, `META_REDIRECT_URI`, `CHANNEL_TOKEN_KEY`, `CRON_SECRET` in the deployed environment |
+| Meta app (I3) | Redirect URL `<SITE_URL>/admin/marketing/instagram/callback` saved; the tester has a role in the app; the Instagram account is professional and belongs to a business portfolio the tester controls |
+| Meta configuration | `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights`, token that never expires (13.2 U1). **Also check `pages_read_engagement`**: Meta's documents list it for insights and for listing stories with Facebook Login, but the app does not require it (`scopes.ts` was not changed). If step 3 or 4 fails with a permission code, add it to the configuration and connect again |
+| Channel | The brand's Instagram channel has the profile link or external id of the test account (13.2 U2) |
+| Job caller (I5) | Running every minute. Without it, call the route by hand after each action: `GET <SITE_URL>/api/cron/publish-due` with `Authorization: Bearer <CRON_SECRET>`. Stories are only kept if the job runs while they are live |
+| Logs | The hosting's runtime logs, filtered by `instagram connect:` and `meta:` |
+
+### 14.2 Log lines
+
+| Line | Meaning |
+|---|---|
+| `instagram connect: step=<state, code_exchange, account_list, account_match, profile, token_encryption or store> <ok or failed …>` | One step of the connection |
+| `meta: call failed path=… status=… code=… subcode=… message=…` | Meta refused a call. The message is cleaned: no token, secret, code or URL |
+| `meta: request failed path=… error=…` | No answer (network or 20 s timeout) |
+| `meta: unexpected response shape path=… status=…` | Meta answered something the app does not understand: note the path and stop |
+| `publish due: … failed`, `collect metrics: … failed`, `connection secret: could not read` | The database, not Meta |
+
+Never paste a token, a secret or the address of the callback page (it carries the code) into a ticket or chat.
+
+### 14.3 Steps
+
+| # | Do | Expected | If it fails |
+|---|---|---|---|
+| 1. Connect | Brand, tab "Canais", "Conectar ao Instagram", accept every permission | Back on the tab with the @username. Logs: `code_exchange ok expiry=none`, `account_list ok accounts=N`, `account_match ok`, `store ok scopes=…`. The panel shows "Ativa" and the three permissions (or "Não informadas pelo Instagram"). "Testar conexão" answers | Meta's screen shows an error: redirect URL or configuration id. "Este pedido de conexão expirou": more than 10 minutes, or another user. `code_exchange failed`: read the `meta:` line (secret or redirect URL differ). `accounts=0`: the account was not granted in the portfolio. `account_match failed reason=instagram_account_mismatch` or `…not_identified`: fix the channel's profile link |
+| 2. Feed post | Create a content with a JPEG, PNG or WebP image (4:5 to 1.91:1), Instagram row "Post", "Publicar automaticamente", approve it, then "Publicar agora" | Within two or three ticks the row is "Publicado automaticamente" with "Ver no Instagram"; the job answers `published: 1` | No tick: check the caller. `meta:` line on `/media`: Meta refused the file or the caption; code 9004 or 9007 means it could not download the storage URL. "Precisa de atenção": check Instagram **before** trying again |
+| 3. Story | Same, with format "Story" (9:16 image, or MP4 of 3 to 60 s) | The story is live on the account and the row is published | As step 2. A `meta:` line about `media_type` or permissions: copy the code and message |
+| 4. Metrics | Wait for a run at least one hour after the last complete collection, with "Coletar métricas" on. Let at least 5 accounts view the story | Job answers `metrics.channels: 1`, `failed: 0`. Brand tab "Métricas" shows the account days; the story appears under "Ainda medindo" and, after 24 hours, under "Stories" with replies, navigation, follows and profile visits | Panel says "Sem permissão…": read the `meta:` line, then check `pages_read_engagement`. "Métricas que o Instagram não entregou": note the names. A line with `code=10` and "Not enough viewers" is **expected** under 5 viewers and is not an error. Lines with `code=100` on one metric mean the app asked for one Meta does not offer: note it |
+| 5. Disconnect | "Desconectar", confirm, then remove the app's access in the Meta business settings | Channel shows as not connected; a scheduled automatic row says to connect; no more `meta:` lines for the account | The stored token is deleted by the app; only the access on Meta's side is left to remove by hand |
+
+### 14.4 After the test
+
+Write in section 12 what was proven and what differed, and record every unexpected code and metric name. Then record the screencasts for App Review (M3).
 
 ## Sources
 

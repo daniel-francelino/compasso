@@ -186,6 +186,8 @@ Each term appears with the same label and explanation everywhere; the final list
 | Salvamentos | Pessoas que guardaram o post para ver depois: sinal de conteúdo útil |
 | Compartilhamentos | Vezes em que o post foi enviado a outras pessoas: sinal de que vale indicar |
 | Visitas ao perfil | Pessoas que abriram o perfil depois de ver o conteúdo |
+| Respostas | Mensagens enviadas em resposta a um story |
+| Navegações | Toques para avançar, voltar ou sair de um story |
 | Alcance de não seguidores | Parte do alcance que veio de quem ainda não segue o perfil: mostra descoberta |
 | Melhor horário | Dia e hora com melhor resultado médio nos posts do período |
 
@@ -327,6 +329,10 @@ The exact metric names depend on Meta's reference (see [instagram-publishing.md]
 **Not proven:** every screen in a browser (tiles, table and charts at 360 px, print, keyboard); the preview against the published report on real data.
 
 **Not built:** trend line inside the tiles, daily reach with publication marks, the monthly list of past reports as the portal home.
+
+### 2026-12-27, stories (I10)
+
+Stories are shown in "Melhores posts", on the team screen and in the report, in their own "Stories" list with replies, navigation, new followers and profile visits. A story is ranked 24 hours after publication (not 7 days), with its own typical result; while live it is under "Ainda medindo". It has no likes, comments or saves, so it leaves those rankings. It counts in the format bars, not in "Posts publicados", nor in the weekday and hour bars, and is never the "best post" sentence. The client report takes up to three posts and three stories, only those made in Aura Creative (N4). Files, migrations, checks and what is not proven: [instagram-publishing.md](instagram-publishing.md) section 12. No screen was opened in a browser.
 
 ### Review fixes of 2026-12-27
 
