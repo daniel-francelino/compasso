@@ -38,4 +38,10 @@ Table `brand_accesses` ([../reference/data-model.md](../reference/data-model.md)
 
 ## Implementation status
 
-To be filled.
+2026-12-27. Migration `20261231150000_brand_access_vault.sql`; pgTAP `supabase/tests/34_brand_access.test.sql` (and the catalog counts in `01_auth_roles_profiles.test.sql`); `lib/marketing/accesses/`, `components/marketing/accesses/`, route `brands/$brandId/accesses`, menu item "Acessos", `accessVaultKey` in `env.server.ts`.
+
+Ran: `typecheck`, `lint`, `format:check`, `test`, `check:consistency`, `check:docs`, `db:verify` (PGlite). Build not run and e2e not written, by owner decision (resources).
+
+**Pending:** apply the migration to production, set `ACCESS_VAULT_KEY`, deploy. Types come from the offline generator; regenerate with `npm run db:types -- --linked` after applying.
+
+**Not proven:** the screen in a browser (layout, clipboard, keyboard, 360 px), the server functions against a real Supabase, encryption with the real key. There is no rate limit on reveals.
