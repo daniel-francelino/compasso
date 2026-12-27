@@ -8,13 +8,16 @@ import {
   readConnectionSecret,
 } from "@/lib/shared/jobs/connection-token.server";
 import { logError } from "@/lib/shared/logger";
-import { MetricKey, MetricsCollectionError } from "@/lib/shared/enums";
+import { MetricKey, MetricsCollectionError, PostAgeBucket } from "@/lib/shared/enums";
 import {
   type Asked,
+  type IndexedMedia,
   fetchAccountDay,
   fetchAudience,
   fetchMediaList,
   fetchPostMetrics,
+  fetchStories,
+  fetchStoryMetrics,
 } from "@/lib/shared/social/instagram-insights.server";
 import { getProfile } from "@/lib/shared/social/instagram.server";
 import type { MetaFailure } from "@/lib/shared/social/graph.server";
@@ -29,6 +32,7 @@ import {
   nowDate,
   nowMs,
   plusMs,
+  toMs,
   todayInZone,
 } from "@/lib/shared/dates";
 
@@ -177,14 +181,15 @@ const collectDays = async (
   return outcome;
 };
 
-const storeMediaList = async (run: Run, secret: ConnectionSecret): Promise<Outcome> => {
-  const outcome = emptyOutcome();
-  const since = plusMs(nowDate(), -HISTORY_DAYS * DAY_MS);
-  const list = await fetchMediaList(secret.token, secret.accountId, since);
-  if (!list.ok) return recordFailure(outcome, list);
+const indexMedia = async (
+  run: Run,
+  secret: ConnectionSecret,
+  outcome: Outcome,
+  media: IndexedMedia[],
+): Promise<boolean> => {
   const reply = await run.admin.rpc("metrics_store_media", {
     p_channel: secret.channelId,
-    p_rows: list.data.map((item) => ({
+    p_rows: media.map((item) => ({
       external_media_id: item.externalMediaId,
       permalink: item.permalink ?? "",
       media_type: item.mediaType,
@@ -193,7 +198,15 @@ const storeMediaList = async (run: Run, secret: ConnectionSecret): Promise<Outco
       caption_excerpt: item.captionExcerpt ?? "",
     })),
   });
-  kept(run, outcome, reply, "store media");
+  return kept(run, outcome, reply, "store media");
+};
+
+const storeMediaList = async (run: Run, secret: ConnectionSecret): Promise<Outcome> => {
+  const outcome = emptyOutcome();
+  const since = plusMs(nowDate(), -HISTORY_DAYS * DAY_MS);
+  const list = await fetchMediaList(secret.token, secret.accountId, since);
+  if (!list.ok) return recordFailure(outcome, list);
+  await indexMedia(run, secret, outcome, list.data);
   return outcome;
 };
 
@@ -244,6 +257,38 @@ const collectPost = async (
   }
   recordFailure(outcome, metrics);
   return false;
+};
+
+const collectStory = async (
+  run: Run,
+  secret: ConnectionSecret,
+  story: IndexedMedia,
+  outcome: Outcome,
+): Promise<boolean> => {
+  const metrics = await fetchStoryMetrics(secret.token, story.externalMediaId);
+  const entry = { external_media_id: story.externalMediaId, bucket: PostAgeBucket.StoryFinal };
+  if (metrics.ok) return keepPost(run, secret, entry, outcome, metrics.data);
+  if (metrics.provider.startsWith(OBJECT_GONE_PREFIX)) return true;
+  if (metrics.accessDenied) {
+    outcome.problem = MetricsCollectionError.Denied;
+    return true;
+  }
+  recordFailure(outcome, metrics);
+  return false;
+};
+
+const collectStories = async (run: Run, secret: ConnectionSecret): Promise<Outcome> => {
+  const outcome = emptyOutcome();
+  const stories = await fetchStories(secret.token, secret.accountId);
+  if (!stories.ok) return recordFailure(outcome, stories);
+  if (stories.data.length === 0) return outcome;
+  if (!(await indexMedia(run, secret, outcome, stories.data))) return outcome;
+  const oldestFirst = [...stories.data].sort((a, b) => toMs(a.postedAt) - toMs(b.postedAt));
+  for (const story of oldestFirst) {
+    if (nowMs() > run.deadline) return { ...outcome, complete: false };
+    if (!(await collectStory(run, secret, story, outcome))) return { ...outcome, complete: false };
+  }
+  return outcome;
 };
 
 const collectPosts = async (run: Run, secret: ConnectionSecret): Promise<Outcome> => {
@@ -314,6 +359,11 @@ const giveUp = async (run: Run, channelId: string, failure: MetaFailure): Promis
   await note(run, channelId, MetricsCollectionError.Unavailable);
 };
 
+const loseConnection = async (run: Run, channelId: string): Promise<void> => {
+  run.result.failed += 1;
+  await markConnectionLost(run.admin, channelId);
+};
+
 const collectChannel = async (run: Run, target: Target): Promise<void> => {
   const claim = await run.admin.rpc("metrics_collection_attempted", {
     p_channel: target.channel_id,
@@ -340,18 +390,16 @@ const collectChannel = async (run: Run, target: Target): Promise<void> => {
     kept(run, counted, reply, "store followers");
   }
 
+  const stories = await collectStories(run, secret.secret);
+  if (stories.lost) return loseConnection(run, target.channel_id);
   const days = await collectDays(run, secret.secret, target.timezone, today);
   const posts = days.problem === null ? await collectPosts(run, secret.secret) : emptyOutcome();
-  if (days.lost || posts.lost) {
-    run.result.failed += 1;
-    await markConnectionLost(run.admin, target.channel_id);
-    return;
-  }
+  if (days.lost || posts.lost) return loseConnection(run, target.channel_id);
   const audience =
     days.problem === null
       ? await collectAudience(run, secret.secret, today, followers)
       : emptyOutcome();
-  const outcomes = [counted, days, posts, audience];
+  const outcomes = [counted, stories, days, posts, audience];
   if (outcomes.some((outcome) => outcome.problem !== null)) run.result.failed += 1;
   await note(run, target.channel_id, noteOf(outcomes));
   if (outcomes.some((outcome) => !outcome.complete)) return;

@@ -14,7 +14,7 @@ These rules prevail over any document. The detailed, checkable rules (with IDs) 
 
 ## Decisions
 
-- Language: **documentation, folder names, file names, code, routes, tables, columns and SQL are in English.** Only the UI copy (what the user reads on screen, emails, notification texts) is in Brazilian Portuguese. Where a doc names a screen or status, the pt-BR UI label goes in quotes.
+- Language: **documentation, folder names, file names, code, routes, tables, columns and SQL are in English.** Only the UI copy (what the user reads on screen, emails, notification texts) is in Brazilian Portuguese. One exception (decided 2026-12-27): the public legal pages (`/privacidade`, `/termos`, `/exclusao-de-dados`) carry the Portuguese text and an English version, for the Meta App Review. Where a doc names a screen or status, the pt-BR UI label goes in quotes.
 - Stack: TanStack Start (React 19, Vite, TanStack Router and Query), Supabase (Postgres, Auth, RLS), Cloudflare R2, deployed on Vercel. Sign-up by invitation only.
 - Folder structure by space (`marketing`, `cms`, `site`, `portal`, `shared`) inside `components`, `lib` and `hooks`, and route groups in `src/routes`. A space never imports from another; what two spaces use goes to `shared`. Enforced by ESLint.
 - Server functions in `*.functions.ts` files, with input validated by zod and `jsonb` output validated by `parseOutput`. Imports always through the `@/` alias, no re-exporting `index.ts`.

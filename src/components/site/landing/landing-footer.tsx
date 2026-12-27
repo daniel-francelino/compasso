@@ -1,5 +1,6 @@
 import { Instagram, Mail } from "lucide-react";
 import { contact, footer, navItems } from "@/components/site/landing/landing-content";
+import { legalLinks } from "@/components/site/legal/legal-content";
 
 export function LandingFooter() {
   return (
@@ -52,6 +53,15 @@ export function LandingFooter() {
       </div>
       <div className="border-t border-ivory/20 px-6 py-5 text-center text-sm text-orchid-light">
         <p>{footer.legal}</p>
+        <ul className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-2">
+          {legalLinks.map((link) => (
+            <li key={link.to}>
+              <a href={link.to} className="hover:text-ivory hover:underline">
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
       </div>
     </footer>
   );

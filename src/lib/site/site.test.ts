@@ -82,8 +82,10 @@ describe("buildHead", () => {
 });
 
 describe("robots and sitemap", () => {
-  it("blocks everything while nothing is published", () => {
-    expect(robotsText(false, "https://x.test")).toBe("User-agent: *\nDisallow: /\n");
+  it("blocks everything but the legal pages while nothing is published", () => {
+    expect(robotsText(false, "https://x.test")).toBe(
+      "User-agent: *\nAllow: /privacidade\nAllow: /termos\nAllow: /exclusao-de-dados\nDisallow: /\n",
+    );
     expect(robotsText(true, "https://x.test/")).toContain("Sitemap: https://x.test/sitemap.xml");
     expect(robotsText(true, "https://x.test")).toContain("Disallow: /admin");
   });

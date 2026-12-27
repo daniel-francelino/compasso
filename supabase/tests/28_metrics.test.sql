@@ -1,6 +1,6 @@
 begin;
 
-select plan(70);
+select plan(79);
 
 create function pg_temp.act_as(p_user uuid) returns void language plpgsql as $$
 begin
@@ -480,6 +480,76 @@ select is(
   'and the coverage counts only the days with data'
 );
 reset role;
+
+select set_config('t.posts', (
+  select count(*)::text from public.channel_media_index
+  where channel_id = current_setting('t.channel')::uuid and posted_at > now() - interval '31 days'
+), true);
+select public.metrics_store_media(current_setting('t.channel')::uuid, jsonb_build_array(
+  jsonb_build_object('external_media_id', 's1', 'media_type', 'IMAGE', 'product_type', 'STORY', 'posted_at', (now() - interval '2 hours')::text),
+  jsonb_build_object('external_media_id', 's2', 'media_type', 'VIDEO', 'product_type', 'STORY', 'posted_at', (now() - interval '2 days')::text)
+));
+select ok(
+  not public.metrics_media_due(current_setting('t.channel')::uuid, 50) @> '[{"external_media_id":"s1"}]'::jsonb
+    and not public.metrics_media_due(current_setting('t.channel')::uuid, 50) @> '[{"external_media_id":"s2"}]'::jsonb,
+  'a story is never due for the post measurements'
+);
+select public.metrics_store_post(current_setting('t.channel')::uuid, 's2', 'story_final', '{"reach":10,"replies":1}'::jsonb);
+select public.metrics_store_post(current_setting('t.channel')::uuid, 's2', 'story_final', '{"reach":25,"navigation":4}'::jsonb);
+select public.metrics_store_post(current_setting('t.channel')::uuid, 's2', 'story_final', '{}'::jsonb);
+select is(
+  (select c.metrics from public.content_channel_metrics c
+   join public.channel_media_index m on m.id = c.media_index_id where m.external_media_id = 's2'),
+  '{"reach":25,"replies":1,"navigation":4}'::jsonb,
+  'the last reading of a story is kept and an empty one erases nothing'
+);
+select public.metrics_store_post(current_setting('t.channel')::uuid, 's1', 'story_final', '{"reach":5}'::jsonb);
+select public.metrics_store_post(current_setting('t.channel')::uuid, 'm1', 'h24', '{"reach":1}'::jsonb);
+select is(
+  (select c.metrics ->> 'reach' from public.content_channel_metrics c
+   join public.channel_media_index m on m.id = c.media_index_id
+   where m.external_media_id = 'm1' and c.age_bucket = 'h24'),
+  '500',
+  'a post measurement is still never overwritten'
+);
+
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b1');
+select is(
+  (select p.value ->> 'measuring'
+   from jsonb_array_elements(public.metrics_top_posts(current_setting('t.brand')::uuid, current_setting('t.channel')::uuid, current_date - 30, current_date, 'reach', 1)) p
+   where p.value ->> 'external_media_id' = 's2'),
+  'false',
+  'a story is ranked after 24 hours, apart from the posts'
+);
+select is(
+  (select p.value ->> 'measuring'
+   from jsonb_array_elements(public.metrics_top_posts(current_setting('t.brand')::uuid, current_setting('t.channel')::uuid, current_date - 30, current_date, 'reach', 5)) p
+   where p.value ->> 'external_media_id' = 's1'),
+  'true',
+  'and is still measuring while it is live'
+);
+select ok(
+  public.metrics_breakdown(current_setting('t.brand')::uuid, current_setting('t.channel')::uuid, current_date - 30, current_date, 'format', 'reach') @> '[{"key":"STORY","posts":1}]'::jsonb,
+  'an ended story counts in the formats'
+);
+select is(
+  public.metrics_overview(current_setting('t.brand')::uuid, current_setting('t.channel')::uuid, current_date - 30, current_date, 'none', 'day') ->> 'posts_published',
+  current_setting('t.posts'),
+  'stories are not counted as posts'
+);
+reset role;
+
+select is(
+  (public.metrics_snapshot_for_portal(
+    '{"version":2,"analysis":{"topPosts":[
+      {"external_media_id":"p1","from_app":true},{"external_media_id":"p2","from_app":true},
+      {"external_media_id":"p3","from_app":true},{"external_media_id":"p4","from_app":true},
+      {"external_media_id":"t1","from_app":true,"product_type":"STORY"}]}}'::jsonb,
+    '[{"kind":"top_posts"}]'::jsonb
+  ) -> 'analysis' -> 'topPosts' -> 3) ->> 'external_media_id',
+  't1',
+  'the client gets three posts and, apart from them, the stories'
+);
 
 select * from finish();
 rollback;

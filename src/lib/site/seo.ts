@@ -57,7 +57,7 @@ export const buildHead = (
 export const robotsText = (published: boolean, origin: string): string =>
   published
     ? `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /portal\nDisallow: /api\nSitemap: ${origin.replace(/\/+$/, "")}/sitemap.xml\n`
-    : "User-agent: *\nDisallow: /\n";
+    : "User-agent: *\nAllow: /privacidade\nAllow: /termos\nAllow: /exclusao-de-dados\nDisallow: /\n";
 
 const xmlEscape = (value: string): string =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");

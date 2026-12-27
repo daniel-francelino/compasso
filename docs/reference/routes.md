@@ -7,6 +7,7 @@
 | URL | Route file | Action | Notes |
 |---|---|---|---|
 | `/` and any published address (`/servicos`, `/casos/cafe-aurora`…) | `routes/(site)/index.tsx` and `routes/(site)/$.tsx` | none | `/` is the code landing page of section 18 of cms-site.md (temporary); other addresses are resolved by `resolvePublicPath` against published pages; 404/503 per [../spaces/public-site-delivery.md](../spaces/public-site-delivery.md) |
+| `/privacidade`, `/termos`, `/exclusao-de-dados` | `routes/(site)/privacidade.tsx`, `termos.tsx`, `exclusao-de-dados.tsx` | none | Public legal pages for the Meta App (decided 2026-12-27): static code, open without any CMS content, Portuguese and English; text in `components/site/legal/legal-content.ts`. A CMS page with one of these addresses would never be shown |
 | `/sitemap.xml` | `routes/sitemap[.]xml.ts` | none | From published pages |
 | `/robots.txt` | `routes/robots[.]txt.ts` | none | `Disallow: /` until something is published |
 

@@ -5,6 +5,7 @@ import {
   type MetaFailure,
   type MetaResult,
   graphGet,
+  isTooFewViewers,
 } from "@/lib/shared/social/graph.server";
 import { PublishErrorCode } from "@/lib/shared/social/publish-codes";
 import { addDaysToDate, dayStartSeconds, toMs } from "@/lib/shared/dates";
@@ -35,6 +36,20 @@ export const POST_METRICS: Record<string, string> = {
   shares: "shares",
   total_interactions: "interactions",
 };
+
+export const STORY_METRICS: Record<string, MetricKey> = {
+  reach: MetricKey.Reach,
+  views: MetricKey.Views,
+  replies: MetricKey.Replies,
+  shares: MetricKey.Shares,
+  total_interactions: MetricKey.Interactions,
+  navigation: MetricKey.Navigation,
+  follows: MetricKey.Follows,
+  profile_visits: MetricKey.ProfileViews,
+};
+
+const STORY_PRODUCT_TYPE = "STORY";
+const MEDIA_FIELDS = "id,caption,media_type,media_product_type,permalink,timestamp";
 
 const insightsSchema = z.object({
   data: z.array(
@@ -116,14 +131,14 @@ const askInsights = async (
     graphGet(`${GRAPH_BASE}/${id}/insights`, token, { ...params, metric }, insightsSchema);
   const together = await ask(names.join(","));
   if (together.ok) return { ok: true, data: { items: together.data.data, refused: [] } };
-  if (!isRefusal(together)) return together;
+  if (!isRefusal(together) || isTooFewViewers(together)) return together;
   const items: Insight[] = [];
   const refused: string[] = [];
   for (const name of names) {
     const alone = await ask(name);
     if (alone.ok) items.push(...alone.data.data);
     if (alone.ok) continue;
-    if (!isRefusal(alone)) return alone;
+    if (!isRefusal(alone) || isTooFewViewers(alone)) return alone;
     refused.push(name);
   }
   return { ok: true, data: { items, refused } };
@@ -173,19 +188,19 @@ const toIndexed = (item: z.infer<typeof mediaListSchema>["data"][number]): Index
   captionExcerpt: item.caption === undefined ? null : excerptOf(item.caption),
 });
 
-export const fetchMediaList = async (
+const fetchMediaPages = async (
   token: string,
-  accountId: string,
-  since: Date,
+  url: string,
+  isPastRange: (oldest: string) => boolean,
 ): Promise<MetaResult<IndexedMedia[]>> => {
   const found: IndexedMedia[] = [];
   let after: string | undefined;
   for (let page = 0; page < MEDIA_MAX_PAGES; page += 1) {
     const result = await graphGet(
-      `${GRAPH_BASE}/${accountId}/media`,
+      url,
       token,
       {
-        fields: "id,caption,media_type,media_product_type,permalink,timestamp",
+        fields: MEDIA_FIELDS,
         limit: String(MEDIA_PAGE_SIZE),
         ...(after === undefined ? {} : { after }),
       },
@@ -196,34 +211,73 @@ export const fetchMediaList = async (
     const oldest = result.data.data.at(-1)?.timestamp;
     const { next, cursors } = result.data.paging ?? {};
     after = next === undefined ? undefined : cursors?.after;
-    if (after === undefined || oldest === undefined || toMs(oldest) < toMs(since)) break;
+    if (after === undefined || oldest === undefined || isPastRange(oldest)) break;
   }
   return { ok: true, data: found };
 };
 
-const postMetricsOf = (items: Insight[]): Record<string, number> => {
+export const fetchMediaList = (
+  token: string,
+  accountId: string,
+  since: Date,
+): Promise<MetaResult<IndexedMedia[]>> =>
+  fetchMediaPages(
+    token,
+    `${GRAPH_BASE}/${accountId}/media`,
+    (oldest) => toMs(oldest) < toMs(since),
+  );
+
+export const fetchStories = async (
+  token: string,
+  accountId: string,
+): Promise<MetaResult<IndexedMedia[]>> => {
+  const result = await fetchMediaPages(token, `${GRAPH_BASE}/${accountId}/stories`, () => false);
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    data: result.data.map((story) => ({ ...story, productType: STORY_PRODUCT_TYPE })),
+  };
+};
+
+const mediaMetricsOf = (items: Insight[], keys: Record<string, string>): Record<string, number> => {
   const metrics: Record<string, number> = {};
   for (const item of items) {
-    const key = POST_METRICS[item.name];
-    const value = item.values?.[0]?.value;
+    const key = keys[item.name];
+    const value = item.values?.[0]?.value ?? item.total_value?.value;
     if (key !== undefined && typeof value === "number") metrics[key] = value;
   }
   return metrics;
 };
 
-export const fetchPostMetrics = async (
+const fetchMediaMetrics = async (
   token: string,
   mediaId: string,
+  keys: Record<string, string>,
 ): Promise<MetaResult<Asked<Record<string, number>>>> => {
-  const result = await askInsights(token, mediaId, Object.keys(POST_METRICS), {});
+  const result = await askInsights(token, mediaId, Object.keys(keys), {});
   if (!result.ok) return result;
   return {
     ok: true,
     data: {
-      values: postMetricsOf(result.data.items),
-      refused: keysOf(result.data.refused, POST_METRICS),
+      values: mediaMetricsOf(result.data.items, keys),
+      refused: keysOf(result.data.refused, keys),
     },
   };
+};
+
+export const fetchPostMetrics = (
+  token: string,
+  mediaId: string,
+): Promise<MetaResult<Asked<Record<string, number>>>> =>
+  fetchMediaMetrics(token, mediaId, POST_METRICS);
+
+export const fetchStoryMetrics = async (
+  token: string,
+  mediaId: string,
+): Promise<MetaResult<Asked<Record<string, number>>>> => {
+  const result = await fetchMediaMetrics(token, mediaId, STORY_METRICS);
+  if (result.ok || !isTooFewViewers(result)) return result;
+  return { ok: true, data: { values: {}, refused: [] } };
 };
 
 const audienceBreakdown = async (

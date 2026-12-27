@@ -13,6 +13,9 @@ import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as siteIndexRouteImport } from './routes/(site)/index'
 import { Route as siteSplatRouteImport } from './routes/(site)/$'
+import { Route as siteExclusaoDeDadosRouteImport } from './routes/(site)/exclusao-de-dados'
+import { Route as sitePrivacidadeRouteImport } from './routes/(site)/privacidade'
+import { Route as siteTermosRouteImport } from './routes/(site)/termos'
 import { Route as AdminAppRouteImport } from './routes/admin/_app'
 import { Route as AdminAccessDeniedRouteImport } from './routes/admin/access-denied'
 import { Route as AdminCallbackRouteImport } from './routes/admin/callback'
@@ -108,6 +111,21 @@ const siteIndexRoute = siteIndexRouteImport.update({
 const siteSplatRoute = siteSplatRouteImport.update({
   id: '/(site)/$',
   path: '/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const siteExclusaoDeDadosRoute = siteExclusaoDeDadosRouteImport.update({
+  id: '/(site)/exclusao-de-dados',
+  path: '/exclusao-de-dados',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const sitePrivacidadeRoute = sitePrivacidadeRouteImport.update({
+  id: '/(site)/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const siteTermosRoute = siteTermosRouteImport.update({
+  id: '/(site)/termos',
+  path: '/termos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAppRoute = AdminAppRouteImport.update({
@@ -546,6 +564,9 @@ export interface FileRoutesByFullPath {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$': typeof siteSplatRoute
+  '/exclusao-de-dados': typeof siteExclusaoDeDadosRoute
+  '/privacidade': typeof sitePrivacidadeRoute
+  '/termos': typeof siteTermosRoute
   '/admin': typeof AdminAppRouteWithChildren
   '/admin/access-denied': typeof AdminAccessDeniedRoute
   '/admin/callback': typeof AdminCallbackRoute
@@ -628,6 +649,9 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$': typeof siteSplatRoute
+  '/exclusao-de-dados': typeof siteExclusaoDeDadosRoute
+  '/privacidade': typeof sitePrivacidadeRoute
+  '/termos': typeof siteTermosRoute
   '/admin/access-denied': typeof AdminAccessDeniedRoute
   '/admin/callback': typeof AdminCallbackRoute
   '/admin/confirm-email': typeof AdminConfirmEmailRoute
@@ -708,6 +732,9 @@ export interface FileRoutesById {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/(site)/$': typeof siteSplatRoute
+  '/(site)/exclusao-de-dados': typeof siteExclusaoDeDadosRoute
+  '/(site)/privacidade': typeof sitePrivacidadeRoute
+  '/(site)/termos': typeof siteTermosRoute
   '/admin/_app': typeof AdminAppRouteWithChildren
   '/admin/access-denied': typeof AdminAccessDeniedRoute
   '/admin/callback': typeof AdminCallbackRoute
@@ -792,6 +819,9 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/$'
+    | '/exclusao-de-dados'
+    | '/privacidade'
+    | '/termos'
     | '/admin'
     | '/admin/access-denied'
     | '/admin/callback'
@@ -874,6 +904,9 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/$'
+    | '/exclusao-de-dados'
+    | '/privacidade'
+    | '/termos'
     | '/admin/access-denied'
     | '/admin/callback'
     | '/admin/confirm-email'
@@ -953,6 +986,9 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/(site)/$'
+    | '/(site)/exclusao-de-dados'
+    | '/(site)/privacidade'
+    | '/(site)/termos'
     | '/admin/_app'
     | '/admin/access-denied'
     | '/admin/callback'
@@ -1036,6 +1072,9 @@ export interface RootRouteChildren {
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   siteSplatRoute: typeof siteSplatRoute
+  siteExclusaoDeDadosRoute: typeof siteExclusaoDeDadosRoute
+  sitePrivacidadeRoute: typeof sitePrivacidadeRoute
+  siteTermosRoute: typeof siteTermosRoute
   AdminAppRoute: typeof AdminAppRouteWithChildren
   AdminAccessDeniedRoute: typeof AdminAccessDeniedRoute
   AdminCallbackRoute: typeof AdminCallbackRoute
@@ -1082,6 +1121,27 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$'
       preLoaderRoute: typeof siteSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(site)/exclusao-de-dados': {
+      id: '/(site)/exclusao-de-dados'
+      path: '/exclusao-de-dados'
+      fullPath: '/exclusao-de-dados'
+      preLoaderRoute: typeof siteExclusaoDeDadosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(site)/privacidade': {
+      id: '/(site)/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof sitePrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(site)/termos': {
+      id: '/(site)/termos'
+      path: '/termos'
+      fullPath: '/termos'
+      preLoaderRoute: typeof siteTermosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/_app': {
@@ -1807,6 +1867,9 @@ const rootRouteChildren: RootRouteChildren = {
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   siteSplatRoute: siteSplatRoute,
+  siteExclusaoDeDadosRoute: siteExclusaoDeDadosRoute,
+  sitePrivacidadeRoute: sitePrivacidadeRoute,
+  siteTermosRoute: siteTermosRoute,
   AdminAppRoute: AdminAppRouteWithChildren,
   AdminAccessDeniedRoute: AdminAccessDeniedRoute,
   AdminCallbackRoute: AdminCallbackRoute,

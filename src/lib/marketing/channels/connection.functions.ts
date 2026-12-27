@@ -67,7 +67,10 @@ export const completeInstagramConnection = createServerFn({ method: "POST" })
     const config = instagramConfig();
     if (config === null) return invalid(NOT_CONFIGURED);
     const state = verifyState(data.state, config.appSecret);
-    if (state === null || state.userId !== caller.userId) return invalid(EXPIRED_LINK);
+    if (state === null || state.userId !== caller.userId) {
+      logConnectStep("state", "failed reason=invalid_or_expired");
+      return invalid(EXPIRED_LINK);
+    }
 
     const { data: channel, error } = await caller.supabase
       .from("channels")
@@ -77,21 +80,40 @@ export const completeInstagramConnection = createServerFn({ method: "POST" })
     if (error) return fail(error);
     if (channel === null) return fail({ message: "not_found" });
     const exchanged = await exchangeCode(config, data.code);
-    if (!exchanged.ok) return invalid(REFUSED);
+    if (!exchanged.ok) {
+      logConnectStep("code_exchange", "failed");
+      return invalid(REFUSED);
+    }
+    logConnectStep("code_exchange", `ok expiry=${exchanged.data.expiresAt ? "set" : "none"}`);
     const accounts = await listAccounts(exchanged.data.token);
-    if (!accounts.ok) return invalid(REFUSED);
+    if (!accounts.ok) {
+      logConnectStep("account_list", "failed");
+      return invalid(REFUSED);
+    }
+    logConnectStep("account_list", `ok accounts=${accounts.data.length}`);
     const choice = chooseAccount(accounts.data, {
       profileName: channel.profile_name,
       profileUrl: channel.profile_url,
       externalId: channel.external_id,
     });
-    if (!choice.ok) return fail({ message: choice.code });
+    if (!choice.ok) {
+      logConnectStep("account_match", `failed reason=${choice.code}`);
+      return fail({ message: choice.code });
+    }
+    logConnectStep("account_match", "ok");
     const profile = await getProfile(exchanged.data.token, choice.account.id);
-    if (!profile.ok) return invalid(REFUSED);
+    if (!profile.ok) {
+      logConnectStep("profile", "failed");
+      return invalid(REFUSED);
+    }
     const sealed = encryptToken(exchanged.data.token, config.tokenKey);
-    if (sealed === null) return invalid(NOT_CONFIGURED);
+    if (sealed === null) {
+      logConnectStep("token_encryption", "failed");
+      return invalid(NOT_CONFIGURED);
+    }
+    const scopes = await getGrantedScopes(exchanged.data.token);
 
-    return storeConnection({
+    const stored = await storeConnection({
       channelId: state.channelId,
       actorId: caller.userId,
       accountId: profile.data.accountId,
@@ -100,8 +122,10 @@ export const completeInstagramConnection = createServerFn({ method: "POST" })
       followersCount: profile.data.followersCount,
       tokenEncrypted: sealed,
       expiresAt: exchanged.data.expiresAt,
-      scopes: await getGrantedScopes(exchanged.data.token),
+      scopes,
     });
+    logConnectStep("store", stored.ok ? `ok scopes=${scopes.join(",") || "none"}` : "failed");
+    return stored;
   });
 
 export const saveConnectionSettings = createServerFn({ method: "POST" })

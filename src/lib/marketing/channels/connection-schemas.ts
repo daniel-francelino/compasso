@@ -94,6 +94,8 @@ const collectionMetricLabels: Record<MetricKey, string> = {
   [MetricKey.Saves]: "Salvamentos",
   [MetricKey.Shares]: "Compartilhamentos",
   [MetricKey.ProfileLinkTaps]: "Toques no link do perfil",
+  [MetricKey.Replies]: "Respostas",
+  [MetricKey.Navigation]: "Navegações",
 };
 
 export const collectionProblemText = (error: string | null): string | null => {

@@ -216,6 +216,8 @@ export const MetricKey = {
   Saves: "saves",
   Shares: "shares",
   ProfileLinkTaps: "profile_link_taps",
+  Replies: "replies",
+  Navigation: "navigation",
 } as const;
 export type MetricKey = ValueOf<typeof MetricKey>;
 

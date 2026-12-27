@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { logError } from "@/lib/shared/logger";
+import { sanitizeMetaMessage } from "@/lib/shared/social/meta-log";
 import { PublishErrorCode } from "@/lib/shared/social/publish-codes";
 
 export const INSTAGRAM_API_VERSION = "v27.0";
@@ -35,6 +36,7 @@ const PERMISSION_CODES_TO = 299;
 const OBJECT_CODE = 100;
 const OBJECT_ACCESS_SUBCODE = 33;
 const PROVIDER_LIMIT = 200;
+const TOO_FEW_VIEWERS = /not enough viewers/i;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_SERVER_ERROR = 500;
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -60,12 +62,25 @@ const isAccessError = (code: number | undefined, subcode: number | undefined): b
   return code === PERMISSION_CODE || inRange;
 };
 
-export const classifyFailure = (status: number, body: unknown): MetaFailure => {
+export const isTooFewViewers = (failed: MetaFailure): boolean =>
+  failed.provider.startsWith(`${PERMISSION_CODE}/`) && TOO_FEW_VIEWERS.test(failed.provider);
+
+const errorOf = (body: unknown) => {
   const parsed = errorBodySchema.safeParse(body);
-  const error = parsed.success ? parsed.data.error : undefined;
+  return parsed.success ? parsed.data.error : undefined;
+};
+
+export const classifyFailure = (
+  status: number,
+  body: unknown,
+  secrets: string[] = [],
+): MetaFailure => {
+  const error = errorOf(body);
   const code = error?.code;
   const subcode = error?.error_subcode;
-  const provider = `${code ?? status}/${subcode ?? 0} ${error?.message ?? ""}`.trim();
+  const message = sanitizeMetaMessage(error?.message ?? "", secrets);
+  const provider = `${code ?? status}/${subcode ?? 0} ${message}`.trim();
+  const tooFewViewers = code === PERMISSION_CODE && TOO_FEW_VIEWERS.test(message);
   const isToken = code !== undefined && TOKEN_CODES.has(code);
   if (status === HTTP_UNAUTHORIZED || isToken) {
     return failure(PublishErrorCode.ConnectionExpired, provider, false);
@@ -78,26 +93,50 @@ export const classifyFailure = (status: number, body: unknown): MetaFailure => {
     return failure(PublishErrorCode.MediaNotReady, provider, false);
   }
   if (status >= HTTP_SERVER_ERROR) return failure(PublishErrorCode.Unavailable, provider, true);
-  return failure(PublishErrorCode.Rejected, provider, false, isAccessError(code, subcode));
+  const accessDenied = !tooFewViewers && isAccessError(code, subcode);
+  return failure(PublishErrorCode.Rejected, provider, false, accessDenied);
+};
+
+const logFailedCall = (
+  path: string,
+  status: number,
+  body: unknown,
+  secrets: string[] = [],
+): void => {
+  const error = errorOf(body);
+  const message = sanitizeMetaMessage(error?.message ?? "", secrets);
+  logError(
+    `meta: call failed path=${path} status=${status} code=${error?.code ?? "none"} subcode=${error?.error_subcode ?? "none"} message=${message}`,
+  );
 };
 
 const respond = async <T>(
   response: Response,
   path: string,
   schema: z.ZodType<T>,
+  secrets: string[],
 ): Promise<MetaResult<T>> => {
   const json: unknown = await response.json().catch(() => null);
-  if (!response.ok) return classifyFailure(response.status, json);
+  if (!response.ok) {
+    logFailedCall(path, response.status, json, secrets);
+    return classifyFailure(response.status, json, secrets);
+  }
   const parsed = schema.safeParse(json);
   if (parsed.success) return { ok: true, data: parsed.data };
-  logError("instagram: unexpected response shape", path);
+  logError(`meta: unexpected response shape path=${path} status=${response.status}`);
   return failure(PublishErrorCode.Rejected, UNREADABLE_REPLY, false);
 };
 
 const networkFailure = (path: string, error: unknown): MetaFailure => {
-  logError("instagram: request failed", path, error instanceof Error ? error.name : "unknown");
+  const name = error instanceof Error ? error.name : "unknown";
+  logError(`meta: request failed path=${path} error=${name}`);
   return failure(PublishErrorCode.Unavailable, "network", true);
 };
+
+const secretsOf = (token: string | null, params: Record<string, string>): string[] =>
+  [token, params["client_secret"], params["code"]].filter(
+    (value): value is string => typeof value === "string",
+  );
 
 export const graphGet = async <T>(
   url: string,
@@ -113,7 +152,7 @@ export const graphGet = async <T>(
       method: "GET",
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    return await respond(response, target.pathname, schema);
+    return await respond(response, target.pathname, schema, secretsOf(token, params));
   } catch (error) {
     return networkFailure(target.pathname, error);
   }
@@ -136,7 +175,7 @@ export const graphPost = async <T>(
       },
       body: new URLSearchParams(params),
     });
-    return await respond(response, target.pathname, schema);
+    return await respond(response, target.pathname, schema, secretsOf(token, params));
   } catch (error) {
     return networkFailure(target.pathname, error);
   }

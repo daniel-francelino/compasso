@@ -246,7 +246,7 @@ Inside the transactional SQL function: `perform audit_write(v_org, v_brand, 'con
 | UI-9 | **Colors and style:** tokens only ([color-palette.md](color-palette.md)); body text keeps AAA contrast on its surfaces; new color pairs are verified before use; no arbitrary values without a reason |
 | UI-10 | **Components:** reuse the kit (`shared/ui`, `shared/admin`); a new component is created only when the pattern repeats in two places, with the six states and `aria-*` |
 | UI-11 | **Time zones:** every date-time shown carries its zone or the zone is visible on the screen; use `DateTimeField` / `formatInZone` |
-| UI-12 | **Copy:** Brazilian Portuguese, clear and direct, no internal codes; messages say what happened and what to do; labels follow the glossary in the module documents ("Aprovar", "Pedir alterações", "Marca", "Canal"…) |
+| UI-12 | **Copy:** Brazilian Portuguese, clear and direct, no internal codes; messages say what happened and what to do; labels follow the glossary in the module documents ("Aprovar", "Pedir alterações", "Marca", "Canal"…). Exception (decided 2026-12-27): the public legal pages also carry an English version |
 | UI-13 | **Permissions in UI:** items and buttons appear only with the action; a disabled control explains why (`WhyDisabled`) when the reason is not obvious |
 | UI-14 | **Dates and money formatting** only through `format.ts`; no manual formatting. Any other date work (now, add days, compare, convert a zone) only through `dates.ts`; ESLint (`no-restricted-syntax`) refuses the Date API in `src` outside `dates.ts` and the tests |
 
