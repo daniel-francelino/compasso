@@ -9,6 +9,7 @@ Functional specification of the modules of Aura Creative, written before impleme
 | Clients | `marketing` | Commercial clients, contacts, internal owner, history | [clients.md](clients.md) |
 | Brands | `marketing` | Brands of a client, identity, time zone, members and access | [brands.md](brands.md) |
 | Brand workspace (plan) | `marketing` | Proposal: the brand has its own sidebar and pages, and the list becomes cards | [brand-workspace.md](brand-workspace.md) |
+| Brand accesses | `marketing` | Logins and encrypted passwords of the external accounts of a brand | [brand-access.md](brand-access.md) |
 | Channels | `marketing` | Profiles/destinations of a brand (Instagram, LinkedIn…) | [channels.md](channels.md) |
 | Content | `marketing` | Content (one content for several channels), immutable versions, internal comments, manual publication, ideas and dates that convert into contents | [content.md](content.md) |
 | Content publication | `marketing` | Proposal: the `published` state and the storage clean-up that keeps only previews | [content-publication.md](content-publication.md) |

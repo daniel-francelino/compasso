@@ -59,6 +59,7 @@ Reserved first segments (cannot be page slugs): `admin`, `portal`, `api`, `asset
 | `/admin/marketing/brands/new` | `brands.create` | brands |
 | `/admin/marketing/brands/$brandId` | `brands.view` | brands (overview page) |
 | `/admin/marketing/brands/$brandId/channels` | `channels.view` | channels |
+| `/admin/marketing/brands/$brandId/accesses` | `accesses.view` | brand-access |
 | `/admin/marketing/brands/$brandId/metrics` | `metrics.view` | metrics (page; search params `channel`, `preset`, `from`, `to`, `compare`, `rankBy`, `view`) |
 | `/admin/marketing/brands/$brandId/metrics-report/$reportId` | `metrics.view` (edit: `metrics.report`) | metrics (report builder and read-only view) |
 | `/admin/marketing/instagram/callback` | `channels.connect` | instagram-publishing (OAuth return page; search params `code`, `state`, `error`) |

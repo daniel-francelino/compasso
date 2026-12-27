@@ -14,6 +14,11 @@ export const Action = {
     Delete: "brands.delete",
     ManageMembers: "brands.manage_members",
   },
+  Accesses: {
+    View: "accesses.view",
+    Manage: "accesses.manage",
+    Reveal: "accesses.reveal",
+  },
   Channels: {
     View: "channels.view",
     Create: "channels.create",

@@ -10,6 +10,7 @@
 | Client | Cliente / Clientes | The commercial relationship |
 | Brand | Marca / Marcas | Unit of identity and planning |
 | Channel | Canal / Canais | "Perfil" only inside the channel form |
+| Brand access | Acesso / Acessos | Login of an external account of the brand; its password is "Senha" |
 | Platform profile collision | "Mais de um perfil cadastrado" | Shown only when legacy data has multiple active profiles on one platform |
 | Content item | Conteúdo / Conteúdos | The idea; never "post" |
 | Content channel | (no name on screen) | One row per channel, format and date of a content; people see the channel logo and name; in the client portal call it "Publicação" |

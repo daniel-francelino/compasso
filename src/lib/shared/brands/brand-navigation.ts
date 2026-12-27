@@ -24,6 +24,7 @@ export const brandSections: BrandSection[] = [
   { segment: "feedback", title: "Feedbacks", action: Action.Feedback.View, group: "work" },
   { segment: "identity", title: "Identidade", action: Action.Brands.View, group: "settings" },
   { segment: "channels", title: "Canais", action: Action.Channels.View, group: "settings" },
+  { segment: "accesses", title: "Acessos", action: Action.Accesses.View, group: "settings" },
   { segment: "members", title: "Membros", action: Action.Brands.View, group: "settings" },
   { segment: "settings", title: "Configurações", action: Action.Brands.Update, group: "settings" },
 ];

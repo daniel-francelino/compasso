@@ -40,6 +40,8 @@ export const r2Config = (): R2Config | null => {
   return parsed.success ? parsed.data : null;
 };
 
+export const accessVaultKey = (): string | null => clean(process.env["ACCESS_VAULT_KEY"]) ?? null;
+
 const instagramEnvSchema = z.object({
   appId: z.string().min(1),
   appSecret: z.string().min(1),

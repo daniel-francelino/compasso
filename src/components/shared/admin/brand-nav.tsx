@@ -3,6 +3,7 @@ import {
   CalendarDays,
   FileText,
   Images,
+  KeyRound,
   LayoutDashboard,
   Palette,
   Radio,
@@ -25,6 +26,7 @@ const icons: Record<string, LucideIcon> = {
   feedback: Star,
   identity: Palette,
   channels: Radio,
+  accesses: KeyRound,
   members: Users,
   settings: Settings2,
 };

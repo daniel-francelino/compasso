@@ -15,6 +15,7 @@
 | `clients`, `client_contacts` | clients | no (reached through brands) | `clients.view` + link to a brand of the client |
 | `brands`, `brand_members` | brands | yes (is the boundary) | `brands.view` + `can_access_brand` |
 | `channels` | channels | yes | `channels.view` + `can_access_brand` |
+| `brand_accesses` | brand-access | yes | `accesses.view` + `can_access_brand` (read, **without** `secret_cipher`, which no client role can select); writes and reveal only through `brand_access_*` functions |
 | `channel_connections` | instagram-publishing | yes | **no policy and no grant for any client role**: read only through `channel_connection_list` (safe columns) and the service functions |
 | `publish_attempts` | instagram-publishing | yes | `content.view` + `can_access_brand` (read); written only by service functions |
 | `channel_metric_daily`, `channel_audience_snapshot`, `channel_media_index`, `content_channel_metrics`, `metric_marks`, `metric_reports` | metrics | yes | `metrics.view` + `can_access_brand` (read); external users read only through `portal_metrics_*` |
@@ -238,6 +239,8 @@ create index on channels (brand_id) where archived_at is null;
 ```
 
 Triggers: `brand_members.kind` must equal `profiles.kind` of the user; the last internal member rule (`last_internal_member`); channel `platform` immutable once used by a content channel row.
+
+**`brand_accesses`** (migration `20261231150000`): `id`, `brand_id` (cascade on brand delete), `service` (1 to 80), `login`, `url` (`https://`), `notes`, `secret_cipher` (encrypted password, AES-256-GCM, never selectable by client roles), `has_secret` (generated), `version`, `created_by`, `created_at`, `updated_at`. Index `(brand_id, service)`.
 
 ## 4b. Channel connections, publishing and metrics
 

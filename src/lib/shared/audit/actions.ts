@@ -30,6 +30,12 @@ export const AuditAction = {
     MemberRevoked: "brand.member_revoked",
     MemberCanDecideChanged: "brand.member_can_decide_changed",
   },
+  BrandAccess: {
+    Created: "brand_access.created",
+    Updated: "brand_access.updated",
+    Deleted: "brand_access.deleted",
+    Revealed: "brand_access.revealed",
+  },
   Channel: {
     Created: "channel.created",
     Updated: "channel.updated",

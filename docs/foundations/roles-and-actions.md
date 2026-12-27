@@ -56,6 +56,7 @@ Convention: `module.verb`, in English. `view` = see; the others write. Each modu
 |---|---|
 | **Clients** | `clients.view`, `clients.create`, `clients.update`, `clients.delete` |
 | **Brands** | `brands.view`, `brands.create`, `brands.update`, `brands.delete`, `brands.manage_members` |
+| **Accesses** | `accesses.view` (list the accesses of linked brands, without passwords; requires `brands.view`), `accesses.manage` (create, edit, delete; requires `accesses.view`), `accesses.reveal` (see one password; requires `accesses.view`); [../modules/brand-access.md](../modules/brand-access.md) |
 | **Channels** | `channels.view`, `channels.create`, `channels.update`, `channels.delete`, `channels.connect` (connect and configure the platform account; requires `channels.update`) |
 | **Metrics** | `metrics.view` (read the analysis and reports of linked brands; requires `brands.view`), `metrics.report` (write marks, build, publish and withdraw reports; requires `metrics.view`), `metrics.portal_view` (external: read published reports; requires `portal.view`) |
 | **Feedback** | `feedback.view` (read the monthly feedback of linked brands; requires `brands.view`), `feedback.answer` (external: answer the monthly survey in the portal; requires `portal.view`) |
@@ -92,6 +93,7 @@ Dependencies (`requires`) stored in the catalog, for example:
 - `brands.manage_members` → `brands.update`
 - `channels.connect` → `channels.update`; `metrics.view` → `brands.view`; `metrics.report` → `metrics.view`; `metrics.portal_view` → `portal.view`
 - `feedback.view` → `brands.view`; `feedback.answer` → `portal.view`
+- `accesses.view` → `brands.view`; `accesses.manage` → `accesses.view`; `accesses.reveal` → `accesses.view`
 
 ## 6. Administration-only actions
 
@@ -108,7 +110,7 @@ Only the system role `owner` has them; they **do not appear as an option** when 
 | Role | Type | Actions |
 |---|---|---|
 | `owner` ("Proprietário") | System, protected | All (implicit) |
-| `manager` ("Gestor") | Pre-created, editable | `clients.*`, `brands.view/create/update/manage_members`, `channels.*` (including `channels.connect`), `content.*` except `delete` (including `content.manage_types`), `metrics.view`, `metrics.report`, `feedback.view`, `design.view/create/update/delete`, `video.view/create/update/delete`, `approvals.view`, `approvals.override`, `comments.create_internal`, `calendar.*`, `media.view/upload/update/share`, `invitations.create`, `users.view` |
+| `manager` ("Gestor") | Pre-created, editable | `clients.*`, `brands.view/create/update/manage_members`, `accesses.view/manage/reveal`, `channels.*` (including `channels.connect`), `content.*` except `delete` (including `content.manage_types`), `metrics.view`, `metrics.report`, `feedback.view`, `design.view/create/update/delete`, `video.view/create/update/delete`, `approvals.view`, `approvals.override`, `comments.create_internal`, `calendar.*`, `media.view/upload/update/share`, `invitations.create`, `users.view` |
 | `collaborator` ("Colaborador") | Pre-created, editable | `clients.view`, `brands.view`, `channels.view`, `content.view/create/update`, `approvals.view`, `comments.create_internal`, `calendar.view`, `media.view/upload` |
 | `external_approver` ("Aprovador externo") | Pre-created, editable, portal only | `portal.view`, `approvals.decide`, `comments.create_external`, `feedback.answer` |
 | `external_commenter` ("Comentarista externo") | Pre-created, editable, portal only | `portal.view`, `comments.create_external`, `feedback.answer` |

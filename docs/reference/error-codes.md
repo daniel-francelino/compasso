@@ -57,6 +57,8 @@ Columns: **Code** · **Category** · **pt-BR message** · **Raised by**.
 | `brand_not_empty` | in_use | "Esta marca tem histórico. Arquive em vez de excluir." | `brand_delete` |
 | `member_kind_mismatch` | invalid | "O tipo do vínculo não corresponde ao tipo do usuário." | `brand_member_set` |
 | `last_internal_member` | invalid | "A marca precisa manter ao menos um membro interno." | `brand_member_set` |
+| `access_vault_not_configured` | unavailable | "O cofre de senhas ainda não foi configurado no servidor." | `saveAccess`, `revealAccessPassword` (server) |
+| `access_secret_unreadable` | invalid | "Não foi possível ler esta senha. Cadastre-a novamente." | `revealAccessPassword` (server) |
 | `channel_duplicate` | invalid | "Este perfil já está cadastrado nesta marca." | `channel_save` |
 | `channel_in_use` | in_use | "Este canal já foi usado. Arquive em vez de excluir." | `channel_delete` |
 | `channel_required` | invalid | "Escolha ao menos um canal para enviar." | `submit_for_approval` |

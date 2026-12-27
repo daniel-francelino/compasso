@@ -39,6 +39,9 @@ export const QueryKey = {
       ["brands", "members", id, "candidates", search] as const,
     options: () => ["brands", "options"] as const,
   },
+  Accesses: {
+    list: (brandId: string) => ["accesses", brandId] as const,
+  },
   Channels: {
     all: (brandId: string) => ["channels", brandId] as const,
     list: (brandId: string, filters: Filters) => ["channels", brandId, filters] as const,

@@ -25,6 +25,7 @@ Inside a brand it replaces every general group. All items also need `brands.view
 | — | "Feedbacks" | `feedback` (new route) | `feedback.view` |
 | "Ajustes da marca" | "Identidade" | `identity` | `brands.view` |
 | "Ajustes da marca" | "Canais" | `channels` | `channels.view` |
+| "Ajustes da marca" | "Acessos" (added 2026-12-27, [brand-access.md](brand-access.md)) | `accesses` | `accesses.view` |
 | "Ajustes da marca" | "Membros" | `members` | `brands.view` |
 | "Ajustes da marca" | "Configurações" | `settings` | `brands.update` |
 

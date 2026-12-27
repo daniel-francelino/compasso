@@ -78,6 +78,7 @@ import { Route as PortalAppBrandsBrandIdApprovalsRequestIdRouteImport } from './
 import { Route as PortalAppBrandsBrandIdMetricsIndexRouteImport } from './routes/portal/_app/brands/$brandId/metrics/index'
 import { Route as PortalAppBrandsBrandIdMetricsReportIdRouteImport } from './routes/portal/_app/brands/$brandId/metrics/$reportId'
 import { Route as AdminAppmarketingMarketingBrandsBrandIdIndexRouteImport } from './routes/admin/_app/(marketing)/marketing/brands/$brandId/index'
+import { Route as AdminAppmarketingMarketingBrandsBrandIdAccessesRouteImport } from './routes/admin/_app/(marketing)/marketing/brands/$brandId/accesses'
 import { Route as AdminAppmarketingMarketingBrandsBrandIdCalendarRouteImport } from './routes/admin/_app/(marketing)/marketing/brands/$brandId/calendar'
 import { Route as AdminAppmarketingMarketingBrandsBrandIdChannelsRouteImport } from './routes/admin/_app/(marketing)/marketing/brands/$brandId/channels'
 import { Route as AdminAppmarketingMarketingBrandsBrandIdContentRouteImport } from './routes/admin/_app/(marketing)/marketing/brands/$brandId/content'
@@ -472,6 +473,12 @@ const AdminAppmarketingMarketingBrandsBrandIdIndexRoute =
     path: '/',
     getParentRoute: () => AdminAppmarketingMarketingBrandsBrandIdRoute,
   } as any)
+const AdminAppmarketingMarketingBrandsBrandIdAccessesRoute =
+  AdminAppmarketingMarketingBrandsBrandIdAccessesRouteImport.update({
+    id: '/accesses',
+    path: '/accesses',
+    getParentRoute: () => AdminAppmarketingMarketingBrandsBrandIdRoute,
+  } as any)
 const AdminAppmarketingMarketingBrandsBrandIdCalendarRoute =
   AdminAppmarketingMarketingBrandsBrandIdCalendarRouteImport.update({
     id: '/calendar',
@@ -604,6 +611,7 @@ export interface FileRoutesByFullPath {
   '/admin/marketing/content/': typeof AdminAppmarketingMarketingContentIndexRoute
   '/admin/marketing/feedback/': typeof AdminAppmarketingMarketingFeedbackIndexRoute
   '/portal/brands/$brandId/metrics/': typeof PortalAppBrandsBrandIdMetricsIndexRoute
+  '/admin/marketing/brands/$brandId/accesses': typeof AdminAppmarketingMarketingBrandsBrandIdAccessesRoute
   '/admin/marketing/brands/$brandId/calendar': typeof AdminAppmarketingMarketingBrandsBrandIdCalendarRoute
   '/admin/marketing/brands/$brandId/channels': typeof AdminAppmarketingMarketingBrandsBrandIdChannelsRoute
   '/admin/marketing/brands/$brandId/content': typeof AdminAppmarketingMarketingBrandsBrandIdContentRoute
@@ -682,6 +690,7 @@ export interface FileRoutesByTo {
   '/admin/marketing/content': typeof AdminAppmarketingMarketingContentIndexRoute
   '/admin/marketing/feedback': typeof AdminAppmarketingMarketingFeedbackIndexRoute
   '/portal/brands/$brandId/metrics': typeof PortalAppBrandsBrandIdMetricsIndexRoute
+  '/admin/marketing/brands/$brandId/accesses': typeof AdminAppmarketingMarketingBrandsBrandIdAccessesRoute
   '/admin/marketing/brands/$brandId/calendar': typeof AdminAppmarketingMarketingBrandsBrandIdCalendarRoute
   '/admin/marketing/brands/$brandId/channels': typeof AdminAppmarketingMarketingBrandsBrandIdChannelsRoute
   '/admin/marketing/brands/$brandId/content': typeof AdminAppmarketingMarketingBrandsBrandIdContentRoute
@@ -764,6 +773,7 @@ export interface FileRoutesById {
   '/admin/_app/(marketing)/marketing/content/': typeof AdminAppmarketingMarketingContentIndexRoute
   '/admin/_app/(marketing)/marketing/feedback/': typeof AdminAppmarketingMarketingFeedbackIndexRoute
   '/portal/_app/brands/$brandId/metrics/': typeof PortalAppBrandsBrandIdMetricsIndexRoute
+  '/admin/_app/(marketing)/marketing/brands/$brandId/accesses': typeof AdminAppmarketingMarketingBrandsBrandIdAccessesRoute
   '/admin/_app/(marketing)/marketing/brands/$brandId/calendar': typeof AdminAppmarketingMarketingBrandsBrandIdCalendarRoute
   '/admin/_app/(marketing)/marketing/brands/$brandId/channels': typeof AdminAppmarketingMarketingBrandsBrandIdChannelsRoute
   '/admin/_app/(marketing)/marketing/brands/$brandId/content': typeof AdminAppmarketingMarketingBrandsBrandIdContentRoute
@@ -847,6 +857,7 @@ export interface FileRouteTypes {
     | '/admin/marketing/content/'
     | '/admin/marketing/feedback/'
     | '/portal/brands/$brandId/metrics/'
+    | '/admin/marketing/brands/$brandId/accesses'
     | '/admin/marketing/brands/$brandId/calendar'
     | '/admin/marketing/brands/$brandId/channels'
     | '/admin/marketing/brands/$brandId/content'
@@ -925,6 +936,7 @@ export interface FileRouteTypes {
     | '/admin/marketing/content'
     | '/admin/marketing/feedback'
     | '/portal/brands/$brandId/metrics'
+    | '/admin/marketing/brands/$brandId/accesses'
     | '/admin/marketing/brands/$brandId/calendar'
     | '/admin/marketing/brands/$brandId/channels'
     | '/admin/marketing/brands/$brandId/content'
@@ -1006,6 +1018,7 @@ export interface FileRouteTypes {
     | '/admin/_app/(marketing)/marketing/content/'
     | '/admin/_app/(marketing)/marketing/feedback/'
     | '/portal/_app/brands/$brandId/metrics/'
+    | '/admin/_app/(marketing)/marketing/brands/$brandId/accesses'
     | '/admin/_app/(marketing)/marketing/brands/$brandId/calendar'
     | '/admin/_app/(marketing)/marketing/brands/$brandId/channels'
     | '/admin/_app/(marketing)/marketing/brands/$brandId/content'
@@ -1526,6 +1539,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAppmarketingMarketingBrandsBrandIdIndexRouteImport
       parentRoute: typeof AdminAppmarketingMarketingBrandsBrandIdRoute
     }
+    '/admin/_app/(marketing)/marketing/brands/$brandId/accesses': {
+      id: '/admin/_app/(marketing)/marketing/brands/$brandId/accesses'
+      path: '/accesses'
+      fullPath: '/admin/marketing/brands/$brandId/accesses'
+      preLoaderRoute: typeof AdminAppmarketingMarketingBrandsBrandIdAccessesRouteImport
+      parentRoute: typeof AdminAppmarketingMarketingBrandsBrandIdRoute
+    }
     '/admin/_app/(marketing)/marketing/brands/$brandId/calendar': {
       id: '/admin/_app/(marketing)/marketing/brands/$brandId/calendar'
       path: '/calendar'
@@ -1600,6 +1620,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminAppmarketingMarketingBrandsBrandIdRouteChildren {
+  AdminAppmarketingMarketingBrandsBrandIdAccessesRoute: typeof AdminAppmarketingMarketingBrandsBrandIdAccessesRoute
   AdminAppmarketingMarketingBrandsBrandIdCalendarRoute: typeof AdminAppmarketingMarketingBrandsBrandIdCalendarRoute
   AdminAppmarketingMarketingBrandsBrandIdChannelsRoute: typeof AdminAppmarketingMarketingBrandsBrandIdChannelsRoute
   AdminAppmarketingMarketingBrandsBrandIdContentRoute: typeof AdminAppmarketingMarketingBrandsBrandIdContentRoute
@@ -1615,6 +1636,8 @@ interface AdminAppmarketingMarketingBrandsBrandIdRouteChildren {
 
 const AdminAppmarketingMarketingBrandsBrandIdRouteChildren: AdminAppmarketingMarketingBrandsBrandIdRouteChildren =
   {
+    AdminAppmarketingMarketingBrandsBrandIdAccessesRoute:
+      AdminAppmarketingMarketingBrandsBrandIdAccessesRoute,
     AdminAppmarketingMarketingBrandsBrandIdCalendarRoute:
       AdminAppmarketingMarketingBrandsBrandIdCalendarRoute,
     AdminAppmarketingMarketingBrandsBrandIdChannelsRoute:

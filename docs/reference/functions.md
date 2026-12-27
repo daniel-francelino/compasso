@@ -82,7 +82,10 @@ All are `security definer` with a fixed `search_path`; `execute` is revoked from
 | `channel_save(p_channel jsonb)` | `saveChannel` | `channels.create` / `channels.update` | `channel.created`, `channel.updated` | `channel_duplicate`, `platform_change_forbidden`, `conflict` |
 | `channel_set_archived(p_channel, p_archived)` | `setChannelArchived` | `channels.update` | `channel.archived`, `channel.reactivated` | — |
 | `channel_delete(p_channel)` | `deleteChannel` | `channels.delete` | `channel.deleted` | `channel_in_use` |
-| list/get via typed queries with RLS | `listClients`, `getClient`, `listBrands`, `getBrand`, `listChannels` | `*.view` | — | `not_found` |
+| `brand_access_save(p_access jsonb)` | `saveAccess` | `accesses.manage` | `brand_access.created`, `brand_access.updated` | `invalid_input`, `conflict`, `access_vault_not_configured` (server) |
+| `brand_access_delete(p_access)` | `deleteAccess` | `accesses.manage` | `brand_access.deleted` | `not_found` |
+| `brand_access_reveal(p_access)` | `revealAccessPassword` | `accesses.reveal` | `brand_access.revealed` | `not_found`, `access_secret_unreadable` (server), `access_vault_not_configured` (server) |
+| list/get via typed queries with RLS | `listClients`, `getClient`, `listBrands`, `getBrand`, `listChannels`, `listAccesses` | `*.view` | — | `not_found` |
 
 ## 4. Content and approvals (module: content, approvals)
 

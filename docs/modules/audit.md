@@ -58,6 +58,10 @@ This table is the **registry of audit actions** (rule: one row per action; `Audi
 | `brand.member_added` | `brand_member` | `brand_member_set` |
 | `brand.member_revoked` | `brand_member` | `brand_member_set` |
 | `brand.member_can_decide_changed` | `brand_member` | `brand_member_set` |
+| `brand_access.created` | `brand_access` | `brand_access_save` |
+| `brand_access.updated` | `brand_access` | `brand_access_save` |
+| `brand_access.deleted` | `brand_access` | `brand_access_delete` |
+| `brand_access.revealed` | `brand_access` | `brand_access_reveal` |
 | `channel.created` | `channel` | `channel_save` |
 | `channel.updated` | `channel` | `channel_save` |
 | `channel.archived` | `channel` | `channel_set_archived` |

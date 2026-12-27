@@ -22,6 +22,9 @@ export const ACTION_DESCRIPTION_LABELS: Record<string, string> = {
   [Action.Brands.Update]: "Editar marcas",
   [Action.Brands.Delete]: "Excluir marcas",
   [Action.Brands.ManageMembers]: "Gerenciar membros das marcas",
+  [Action.Accesses.View]: "Visualizar os acessos das marcas",
+  [Action.Accesses.Manage]: "Cadastrar, editar e excluir acessos das marcas",
+  [Action.Accesses.Reveal]: "Ver as senhas dos acessos das marcas",
   [Action.Channels.View]: "Visualizar canais",
   [Action.Channels.Create]: "Cadastrar canais",
   [Action.Channels.Update]: "Editar canais",
@@ -70,6 +73,7 @@ export const ACTION_DESCRIPTION_LABELS: Record<string, string> = {
 export const MODULE_LABELS: Record<string, string> = {
   clients: "Clientes",
   brands: "Marcas",
+  accesses: "Acessos das marcas",
   channels: "Canais",
   metrics: "Métricas",
   content: "Conteúdos",

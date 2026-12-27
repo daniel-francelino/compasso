@@ -83,6 +83,14 @@ const catalog: Record<string, CatalogEntry> = {
     category: ErrorCode.Invalid,
     message: "A marca precisa manter ao menos um membro interno.",
   },
+  access_vault_not_configured: {
+    category: ErrorCode.Unavailable,
+    message: "O cofre de senhas ainda não foi configurado no servidor.",
+  },
+  access_secret_unreadable: {
+    category: ErrorCode.Invalid,
+    message: "Não foi possível ler esta senha. Cadastre-a novamente.",
+  },
   channel_duplicate: {
     category: ErrorCode.Invalid,
     message: "Este perfil já está cadastrado nesta marca.",
