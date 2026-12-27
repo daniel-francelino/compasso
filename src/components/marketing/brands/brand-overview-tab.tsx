@@ -55,9 +55,9 @@ export function BrandOverviewTab({ brandId }: { brandId: string }) {
   const canUpdateClient = can(auth, Action.Clients.Update);
 
   return (
-    <div className="grid items-start gap-4 md:grid-cols-2">
+    <div className="space-y-4">
       <SectionCard as="div" title="Resumo" icon={Building2}>
-        <dl className="grid grid-cols-2 gap-3 text-sm">
+        <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
           <div>
             <dt className="flex items-center gap-1.5 text-muted-foreground">
               <Building2 className="size-3.5" aria-hidden="true" />
