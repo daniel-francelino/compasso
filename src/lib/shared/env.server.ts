@@ -42,6 +42,8 @@ export const r2Config = (): R2Config | null => {
 const instagramEnvSchema = z.object({
   appId: z.string().min(1),
   appSecret: z.string().min(1),
+  configId: z.string().min(1),
+  redirectUri: z.string().url(),
   tokenKey: z.string().min(1),
 });
 
@@ -49,8 +51,10 @@ export type InstagramConfig = z.infer<typeof instagramEnvSchema>;
 
 export const instagramConfig = (): InstagramConfig | null => {
   const parsed = instagramEnvSchema.safeParse({
-    appId: clean(process.env["INSTAGRAM_APP_ID"]),
-    appSecret: clean(process.env["INSTAGRAM_APP_SECRET"]),
+    appId: clean(process.env["META_APP_ID"]),
+    appSecret: clean(process.env["META_APP_SECRET"]),
+    configId: clean(process.env["META_CONFIG_ID"]),
+    redirectUri: clean(process.env["META_REDIRECT_URI"]),
     tokenKey: clean(process.env["CHANNEL_TOKEN_KEY"]),
   });
   return parsed.success ? parsed.data : null;

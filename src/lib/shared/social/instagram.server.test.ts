@@ -14,7 +14,13 @@ import {
   getPublishingQuota,
   startPublication,
 } from "@/lib/shared/social/instagram-publish.server";
-import { exchangeCode, getProfile, refreshToken } from "@/lib/shared/social/instagram.server";
+import {
+  exchangeCode,
+  getGrantedScopes,
+  getProfile,
+  instagramAuthorizeUrl,
+  listAccounts,
+} from "@/lib/shared/social/instagram.server";
 import { PublishErrorCode } from "@/lib/shared/social/publish-codes";
 
 type Call = { url: string; body: string | null };
@@ -35,7 +41,13 @@ const respondWith = (...replies: { status?: number; body: unknown }[]): Call[] =
 
 const image = { mimeType: JPEG_MIME, sizeBytes: 1000, url: "https://signed.example/a.jpg" };
 const video = { mimeType: VIDEO_MIME, sizeBytes: 5000, url: "https://signed.example/v.mp4" };
-const config = { appId: "app", appSecret: "secret", tokenKey: "key" };
+const config = {
+  appId: "app",
+  appSecret: "secret",
+  configId: "cfg",
+  redirectUri: "https://app.example/cb",
+  tokenKey: "key",
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -218,54 +230,94 @@ describe("quota and profile", () => {
     });
   });
 
-  it("reads the profile", async () => {
-    respondWith({
-      body: { user_id: "17841", username: "aurora", account_type: "BUSINESS", followers_count: 10 },
-    });
-    expect(await getProfile("tok")).toEqual({
+  it("reads the profile of the chosen account", async () => {
+    const calls = respondWith({ body: { username: "aurora", followers_count: 10 } });
+    expect(await getProfile("tok", "17841")).toEqual({
       ok: true,
-      data: {
-        accountId: "17841",
-        username: "aurora",
-        displayName: null,
-        accountType: "BUSINESS",
-        followersCount: 10,
-      },
+      data: { accountId: "17841", username: "aurora", displayName: null, followersCount: 10 },
     });
+    expect(calls[0]?.url).toContain("https://graph.facebook.com/v27.0/17841?");
   });
 });
 
 describe("oauth", () => {
-  it("exchanges the code for a long-lived token", async () => {
-    respondWith(
-      { body: { data: [{ access_token: "short", user_id: 1, permissions: "a,b" }] } },
-      { body: { access_token: "long", expires_in: 5184000 } },
-    );
-    const result = await exchangeCode(config, "https://app.example/cb", "code123");
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.data.token).toBe("long");
-    expect(result.data.scopes).toEqual(["a", "b"]);
-    expect(result.data.expiresAt.getTime()).toBeGreaterThan(Date.now() + 5_000_000_000);
+  it("builds the authorization URL from the configuration, without scopes", () => {
+    const url = new URL(instagramAuthorizeUrl(config, "signed"));
+    expect(`${url.origin}${url.pathname}`).toBe("https://www.facebook.com/dialog/oauth");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      client_id: "app",
+      config_id: "cfg",
+      redirect_uri: "https://app.example/cb",
+      response_type: "code",
+      override_default_response_type: "true",
+      state: "signed",
+    });
   });
 
-  it("accepts the flat short-token shape", async () => {
-    respondWith(
-      { body: { access_token: "short", user_id: 1 } },
-      { body: { access_token: "long", expires_in: 100 } },
+  it("exchanges the code in one call for a token with no expiry", async () => {
+    const calls = respondWith({ body: { access_token: "system" } });
+    expect(await exchangeCode(config, "code123")).toEqual({
+      ok: true,
+      data: { token: "system", expiresAt: null },
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toContain("https://graph.facebook.com/v27.0/oauth/access_token?");
+    expect(calls[0]?.url).toContain("code=code123");
+    expect(calls[0]?.url).not.toContain("access_token=");
+  });
+
+  it("keeps the expiry when the exchange returns one", async () => {
+    respondWith({ body: { access_token: "system", expires_in: 5184000 } });
+    const result = await exchangeCode(config, "c");
+    expect(result.ok && result.data.expiresAt?.getTime()).toBeGreaterThan(
+      Date.now() + 5_000_000_000,
     );
-    expect((await exchangeCode(config, "https://app.example/cb", "c")).ok).toBe(true);
   });
 
   it("fails when the code is refused", async () => {
     respondWith({ status: 400, body: { error: { code: 100, message: "bad code" } } });
-    expect(await exchangeCode(config, "https://app.example/cb", "c")).toMatchObject({ ok: false });
+    expect(await exchangeCode(config, "c")).toMatchObject({ ok: false });
   });
 
-  it("refreshes a token", async () => {
-    respondWith({ body: { access_token: "renewed", expires_in: 5184000 } });
-    const result = await refreshToken("old");
-    expect(result.ok && result.data.token).toBe("renewed");
+  it("lists the granted accounts across pages", async () => {
+    const calls = respondWith(
+      {
+        body: {
+          data: [{ id: "1", username: "a" }],
+          paging: { cursors: { after: "next-page" }, next: "https://graph.example/next" },
+        },
+      },
+      { body: { data: [{ id: "2" }], paging: { cursors: { after: "end" } } } },
+    );
+    expect(await listAccounts("tok")).toEqual({
+      ok: true,
+      data: [
+        { id: "1", username: "a" },
+        { id: "2", username: null },
+      ],
+    });
+    expect(calls[1]?.url).toContain("after=next-page");
+  });
+
+  it("keeps only the granted permissions", async () => {
+    respondWith({
+      body: {
+        data: [
+          { permission: "instagram_basic", status: "granted" },
+          { permission: "instagram_manage_insights", status: "declined" },
+        ],
+      },
+    });
+    expect(await getGrantedScopes("tok")).toEqual(["instagram_basic"]);
+  });
+
+  it("treats the permissions as unknown when they cannot be trusted", async () => {
+    respondWith(
+      { status: 400, body: { error: { code: 100 } } },
+      { body: { data: [{ permission: "public_profile", status: "granted" }] } },
+    );
+    expect(await getGrantedScopes("tok")).toEqual([]);
+    expect(await getGrantedScopes("tok")).toEqual([]);
   });
 });
 
@@ -296,7 +348,7 @@ describe("insights", () => {
         body: {
           data: [
             { name: "reach", values: [{ value: 500 }] },
-            { name: "saves", values: [{ value: 7 }] },
+            { name: "saved", values: [{ value: 7 }] },
           ],
         },
       },

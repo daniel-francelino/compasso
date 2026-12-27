@@ -30,11 +30,10 @@ export const connectionRowSchema = z.object({
   provider: z.string(),
   username: z.string(),
   display_name: z.string().nullable(),
-  account_type: z.string().nullable(),
   followers_count: z.number().int().nullable(),
   status: z.nativeEnum(ConnectionStatus),
   scopes: z.array(z.string()),
-  token_expires_at: z.string(),
+  token_expires_at: z.string().nullable(),
   auto_publish_default: z.boolean(),
   collect_metrics: z.boolean(),
   connected_at: z.string(),
@@ -48,11 +47,10 @@ export type ChannelConnection = {
   channelId: string;
   username: string;
   displayName: string | null;
-  accountType: string | null;
   followersCount: number | null;
   status: ConnectionStatus;
   scopes: string[];
-  tokenExpiresAt: string;
+  tokenExpiresAt: string | null;
   autoPublishDefault: boolean;
   collectMetrics: boolean;
   connectedAt: string;
@@ -66,7 +64,6 @@ export const toConnection = (row: z.infer<typeof connectionRowSchema>): ChannelC
   channelId: row.channel_id,
   username: row.username,
   displayName: row.display_name,
-  accountType: row.account_type,
   followersCount: row.followers_count,
   status: row.status,
   scopes: row.scopes,

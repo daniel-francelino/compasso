@@ -338,6 +338,11 @@ const catalog: Record<string, CatalogEntry> = {
     category: ErrorCode.Invalid,
     message: "Esta conta do Instagram já está conectada a outro canal.",
   },
+  instagram_account_not_identified: {
+    category: ErrorCode.Invalid,
+    message:
+      "Não foi possível identificar a conta do Instagram deste canal. Autorize somente a conta deste canal e tente de novo.",
+  },
   connection_missing: {
     category: ErrorCode.Invalid,
     message: "Conecte o canal ao Instagram antes de publicar automaticamente.",

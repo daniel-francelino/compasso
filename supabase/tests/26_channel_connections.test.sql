@@ -1,6 +1,6 @@
 begin;
 
-select plan(27);
+select plan(33);
 
 create function pg_temp.act_as(p_user uuid) returns void language plpgsql as $$
 begin
@@ -35,9 +35,9 @@ reset role;
 select is(
   public.channel_connection_store(
     current_setting('t.channel')::uuid, '00000000-0000-0000-0000-0000000000b1'::uuid,
-    '{"external_account_id":"17841400000","username":"aurora.cafe","account_type":"BUSINESS","followers_count":1200}'::jsonb,
+    '{"external_account_id":"17841400000","username":"aurora.cafe","followers_count":1200}'::jsonb,
     'ciphertext-ciphertext-ciphertext-1', now() + interval '60 days',
-    array['instagram_business_basic', 'instagram_business_content_publish']
+    array['instagram_basic', 'instagram_content_publish']
   ) ->> 'status',
   'active',
   'the server stores the connection on behalf of a manager with channels.connect'
@@ -172,6 +172,41 @@ select is(
   (select status from public.channel_connections where channel_id = current_setting('t.channel')::uuid),
   'active',
   'a renewal reactivates the connection'
+);
+
+select lives_ok(
+  format($$select public.channel_connection_store('%s'::uuid, '00000000-0000-0000-0000-0000000000b1'::uuid, '{"external_account_id":"17841400000","username":"aurora.cafe"}'::jsonb, 'ciphertext-ciphertext-ciphertext-6', null, '{}')$$, current_setting('t.channel')),
+  'a token with no expiry is stored'
+);
+select is(
+  public.channel_connection_secret(current_setting('t.channel')::uuid) ->> 'token_expires_at',
+  null,
+  'and it has no expiry date'
+);
+select is(
+  jsonb_array_length(public.channel_connections_to_renew(3650)),
+  0,
+  'a token with no expiry never needs attention'
+);
+select is(
+  jsonb_array_length(public.metrics_collect_targets()),
+  0,
+  'metrics stay off while collection is turned off'
+);
+update public.channel_connections set collect_metrics = true
+where channel_id = current_setting('t.channel')::uuid;
+select is(
+  jsonb_array_length(public.metrics_collect_targets()),
+  1,
+  'a connection with no expiry is collected'
+);
+update public.channel_connections
+set status = 'expiring', token_expires_at = now() + interval '1 day'
+where channel_id = current_setting('t.channel')::uuid;
+select is(
+  jsonb_array_length(public.channel_connections_to_renew(7)),
+  0,
+  'a connection already warned is not listed again until it expires'
 );
 
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000b1');

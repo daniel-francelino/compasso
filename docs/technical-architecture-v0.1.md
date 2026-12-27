@@ -1006,7 +1006,7 @@ Variables (names aligned with Memoria Print):
 | `RESEND_API_KEY`, `EMAIL_FROM` | Server only | Transactional email |
 | `VITE_TURNSTILE_SITE_KEY` (public), `TURNSTILE_SECRET` (server) | Mixed | Contact form |
 | `CRON_SECRET` | Server only | Cron authentication |
-| `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | Server only | Meta app of the Instagram integration ([modules/instagram-publishing.md](modules/instagram-publishing.md)); the secret also signs the OAuth state |
+| `META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID`, `META_REDIRECT_URI` | Server only | Meta app of the Instagram integration with Unified Login ([modules/instagram-publishing.md](modules/instagram-publishing.md)); the secret also signs the OAuth state; the redirect URI is `<SITE_URL>/admin/marketing/instagram/callback` |
 | `CHANNEL_TOKEN_KEY` | Server only | 32 random bytes in base64; encrypts the stored access tokens (AES-256-GCM). Losing it means every channel must be reconnected; rotating it needs a re-encryption job |
 | `OWNER_EMAIL`, `OWNER_PASSWORD` | Only at seed time | First Owner; never versioned |
 

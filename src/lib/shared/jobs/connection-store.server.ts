@@ -11,10 +11,9 @@ export type StoredConnection = {
   accountId: string;
   username: string;
   displayName: string | null;
-  accountType: string | null;
   followersCount: number | null;
   tokenEncrypted: string;
-  expiresAt: Date;
+  expiresAt: Date | null;
   scopes: string[];
 };
 
@@ -28,11 +27,10 @@ export const storeConnection = async (
       external_account_id: input.accountId,
       username: input.username,
       display_name: input.displayName,
-      account_type: input.accountType,
       followers_count: input.followersCount,
     },
     p_token_encrypted: input.tokenEncrypted,
-    p_expires_at: toIso(input.expiresAt),
+    p_expires_at: input.expiresAt === null ? null : toIso(input.expiresAt),
     p_scopes: input.scopes,
   });
   if (error) return fail(error);

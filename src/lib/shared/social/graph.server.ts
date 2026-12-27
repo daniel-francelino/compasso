@@ -2,8 +2,8 @@ import { z } from "zod";
 import { logError } from "@/lib/shared/logger";
 import { PublishErrorCode } from "@/lib/shared/social/publish-codes";
 
-export const INSTAGRAM_API_VERSION = "v23.0";
-export const GRAPH_BASE = `https://graph.instagram.com/${INSTAGRAM_API_VERSION}`;
+export const INSTAGRAM_API_VERSION = "v27.0";
+export const GRAPH_BASE = `https://graph.facebook.com/${INSTAGRAM_API_VERSION}`;
 
 export type MetaFailure = {
   ok: false;
@@ -80,13 +80,13 @@ const networkFailure = (path: string, error: unknown): MetaFailure => {
 
 export const graphGet = async <T>(
   url: string,
-  token: string,
+  token: string | null,
   params: Record<string, string>,
   schema: z.ZodType<T>,
 ): Promise<MetaResult<T>> => {
   const target = new URL(url);
   for (const [key, value] of Object.entries(params)) target.searchParams.set(key, value);
-  target.searchParams.set("access_token", token);
+  if (token !== null) target.searchParams.set("access_token", token);
   try {
     return await respond(await fetch(target, { method: "GET" }), target.pathname, schema);
   } catch (error) {

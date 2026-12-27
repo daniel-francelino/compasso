@@ -6,9 +6,9 @@
 
 A channel is a **concrete profile or destination of a brand**: "@cafeaurora on Instagram", "Café Aurora on LinkedIn", the brand's blog or newsletter. A brand can have at most one active channel per platform. Archived channels remain available as history and free the platform slot for a replacement.
 
-**Registering a channel does not mean there is an authenticated integration with the platform.** In the MVP channels are descriptive: they classify the channel rows of contents, drive previews and calendar filters. Connecting an Instagram account (OAuth, encrypted token, automatic renewal, publishing and metrics settings) is specified in [instagram-publishing.md](instagram-publishing.md) and lives in the channel's connection panel; other platforms stay descriptive.
+**Registering a channel does not mean there is an authenticated integration with the platform.** In the MVP channels are descriptive: they classify the channel rows of contents, drive previews and calendar filters. Connecting an Instagram account (OAuth, encrypted token, expiry handling, publishing and metrics settings) is specified in [instagram-publishing.md](instagram-publishing.md) and lives in the channel's connection panel; other platforms stay descriptive.
 
-Included: register, edit, archive, preview rules per platform. Not included: OAuth connections, token renewal, metrics, scheduling through platform APIs.
+Included: register, edit, archive, preview rules per platform. Not included: OAuth connections, token handling, metrics, scheduling through platform APIs.
 
 ## Channel record
 

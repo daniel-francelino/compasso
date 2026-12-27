@@ -119,7 +119,7 @@ export const kindInfo: Record<string, KindInfo> = {
   "channel.connection_expiring": {
     icon: PlugZap,
     group: "Canais e métricas",
-    description: "A conexão de um canal com o Instagram está perto de expirar e não foi renovada.",
+    description: "A conexão de um canal com o Instagram está perto de expirar.",
   },
   "channel.connection_expired": {
     icon: PlugZap,

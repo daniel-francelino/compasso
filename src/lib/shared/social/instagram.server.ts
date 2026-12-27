@@ -1,124 +1,78 @@
 import { z } from "zod";
 import type { InstagramConfig } from "@/lib/shared/env.server";
-import { INSTAGRAM_SCOPES } from "@/lib/shared/social/scopes";
-import { PublishErrorCode } from "@/lib/shared/social/publish-codes";
-import { GRAPH_BASE, type MetaResult, graphGet, graphPost } from "@/lib/shared/social/graph.server";
+import { GRAPH_BASE, type MetaResult, graphGet } from "@/lib/shared/social/graph.server";
 import { nowDate, plusMs } from "@/lib/shared/dates";
 
-const AUTHORIZE_URL = "https://www.instagram.com/oauth/authorize";
-const CODE_EXCHANGE_URL = "https://api.instagram.com/oauth/access_token";
-const LONG_LIVED_URL = "https://graph.instagram.com/access_token";
-const REFRESH_URL = "https://graph.instagram.com/refresh_access_token";
+const AUTHORIZE_URL = "https://www.facebook.com/dialog/oauth";
+const CODE_EXCHANGE_URL = `${GRAPH_BASE}/oauth/access_token`;
+const ACCOUNT_PAGE_LIMIT = 5;
+const GRANTED = "granted";
+const BASIC_SCOPE = "instagram_basic";
 
-export const instagramAuthorizeUrl = (
-  config: InstagramConfig,
-  redirectUri: string,
-  state: string,
-): string => {
+export const instagramAuthorizeUrl = (config: InstagramConfig, state: string): string => {
   const url = new URL(AUTHORIZE_URL);
   url.searchParams.set("client_id", config.appId);
-  url.searchParams.set("redirect_uri", redirectUri);
+  url.searchParams.set("config_id", config.configId);
+  url.searchParams.set("redirect_uri", config.redirectUri);
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", INSTAGRAM_SCOPES.join(","));
+  url.searchParams.set("override_default_response_type", "true");
   url.searchParams.set("state", state);
   return url.toString();
 };
 
-const shortTokenSchema = z.union([
-  z.object({
-    access_token: z.string().min(1),
-    user_id: z.union([z.string(), z.number()]).optional(),
-    permissions: z.union([z.string(), z.array(z.string())]).optional(),
-  }),
-  z.object({
-    data: z
-      .array(
-        z.object({
-          access_token: z.string().min(1),
-          user_id: z.union([z.string(), z.number()]).optional(),
-          permissions: z.union([z.string(), z.array(z.string())]).optional(),
-        }),
-      )
-      .min(1),
-  }),
-]);
-
-const longTokenSchema = z.object({
+const tokenSchema = z.object({
   access_token: z.string().min(1),
-  expires_in: z.number().int().positive(),
+  expires_in: z.number().int().nonnegative().optional(),
+});
+
+const accountsSchema = z.object({
+  data: z.array(z.object({ id: z.string().min(1), username: z.string().optional() })),
+  paging: z
+    .object({
+      cursors: z.object({ after: z.string().optional() }).optional(),
+      next: z.string().optional(),
+    })
+    .optional(),
 });
 
 const profileSchema = z.object({
-  user_id: z.union([z.string(), z.number()]).optional(),
-  id: z.union([z.string(), z.number()]).optional(),
   username: z.string().min(1),
   name: z.string().optional(),
-  account_type: z.string().optional(),
   followers_count: z.number().int().nonnegative().optional(),
 });
 
-export type InstagramToken = { token: string; expiresAt: Date };
+const permissionsSchema = z.object({
+  data: z.array(z.object({ permission: z.string(), status: z.string() })),
+});
+
+export type InstagramToken = { token: string; expiresAt: Date | null };
+
+export type InstagramAccount = { id: string; username: string | null };
 
 export type InstagramProfile = {
   accountId: string;
   username: string;
   displayName: string | null;
-  accountType: string | null;
   followersCount: number | null;
 };
 
-export type ExchangedCode = InstagramToken & { scopes: string[] };
-
-const scopesOf = (value: string | string[] | undefined): string[] => {
-  if (value === undefined) return [];
-  return typeof value === "string" ? value.split(",").map((item) => item.trim()) : value;
-};
-
-const expiryOf = (seconds: number): Date => plusMs(nowDate(), seconds * 1000);
+const expiryOf = (seconds: number | undefined): Date | null =>
+  seconds === undefined || seconds === 0 ? null : plusMs(nowDate(), seconds * 1000);
 
 export const exchangeCode = async (
   config: InstagramConfig,
-  redirectUri: string,
   code: string,
-): Promise<MetaResult<ExchangedCode>> => {
-  const short = await graphPost(
+): Promise<MetaResult<InstagramToken>> => {
+  const result = await graphGet(
     CODE_EXCHANGE_URL,
+    null,
     {
       client_id: config.appId,
       client_secret: config.appSecret,
-      grant_type: "authorization_code",
-      redirect_uri: redirectUri,
+      redirect_uri: config.redirectUri,
       code,
     },
-    shortTokenSchema,
-  );
-  if (!short.ok) return short;
-  const first = "data" in short.data ? short.data.data[0] : short.data;
-  if (first === undefined)
-    return { ok: false, code: PublishErrorCode.Rejected, provider: "empty", transient: false };
-  const long = await graphGet(
-    LONG_LIVED_URL,
-    first.access_token,
-    { grant_type: "ig_exchange_token", client_secret: config.appSecret },
-    longTokenSchema,
-  );
-  if (!long.ok) return long;
-  return {
-    ok: true,
-    data: {
-      token: long.data.access_token,
-      expiresAt: expiryOf(long.data.expires_in),
-      scopes: scopesOf(first.permissions),
-    },
-  };
-};
-
-export const refreshToken = async (token: string): Promise<MetaResult<InstagramToken>> => {
-  const result = await graphGet(
-    REFRESH_URL,
-    token,
-    { grant_type: "ig_refresh_token" },
-    longTokenSchema,
+    tokenSchema,
   );
   if (!result.ok) return result;
   return {
@@ -127,22 +81,52 @@ export const refreshToken = async (token: string): Promise<MetaResult<InstagramT
   };
 };
 
-export const getProfile = async (token: string): Promise<MetaResult<InstagramProfile>> => {
+export const listAccounts = async (token: string): Promise<MetaResult<InstagramAccount[]>> => {
+  const accounts: InstagramAccount[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < ACCOUNT_PAGE_LIMIT; page += 1) {
+    const result = await graphGet(
+      `${GRAPH_BASE}/me/assigned_instagram_accounts`,
+      token,
+      { fields: "id,username", ...(after === undefined ? {} : { after }) },
+      accountsSchema,
+    );
+    if (!result.ok) return result;
+    accounts.push(
+      ...result.data.data.map((item) => ({ id: item.id, username: item.username ?? null })),
+    );
+    after = result.data.paging?.next ? result.data.paging.cursors?.after : undefined;
+    if (after === undefined) break;
+  }
+  return { ok: true, data: accounts };
+};
+
+export const getGrantedScopes = async (token: string): Promise<string[]> => {
+  const result = await graphGet(`${GRAPH_BASE}/me/permissions`, token, {}, permissionsSchema);
+  if (!result.ok) return [];
+  const granted = result.data.data
+    .filter((item) => item.status === GRANTED)
+    .map((item) => item.permission);
+  return granted.includes(BASIC_SCOPE) ? granted : [];
+};
+
+export const getProfile = async (
+  token: string,
+  accountId: string,
+): Promise<MetaResult<InstagramProfile>> => {
   const result = await graphGet(
-    `${GRAPH_BASE}/me`,
+    `${GRAPH_BASE}/${accountId}`,
     token,
-    { fields: "user_id,username,name,account_type,followers_count" },
+    { fields: "username,name,followers_count" },
     profileSchema,
   );
   if (!result.ok) return result;
-  const accountId = String(result.data.user_id ?? result.data.id ?? "");
   return {
     ok: true,
     data: {
       accountId,
       username: result.data.username,
       displayName: result.data.name ?? null,
-      accountType: result.data.account_type ?? null,
       followersCount: result.data.followers_count ?? null,
     },
   };

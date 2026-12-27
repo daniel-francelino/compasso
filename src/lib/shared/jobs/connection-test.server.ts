@@ -23,7 +23,7 @@ export const probeConnection = async (
     await markConnectionLost(admin, channelId);
     return invalid(LOST);
   }
-  const profile = await getProfile(secret.secret.token);
+  const profile = await getProfile(secret.secret.token, secret.secret.accountId);
   if (profile.ok) {
     return { ok: true, username: profile.data.username, followers: profile.data.followersCount };
   }

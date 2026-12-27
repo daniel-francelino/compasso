@@ -83,7 +83,8 @@ export function ChannelConnectionSheet({
     );
   };
 
-  const missingScopes = connection
+  const scopesKnown = connection !== undefined && connection.scopes.length > 0;
+  const missingScopes = scopesKnown
     ? INSTAGRAM_SCOPES.filter((scope) => !connection.scopes.includes(scope))
     : [];
 
@@ -103,7 +104,7 @@ export function ChannelConnectionSheet({
               <p className="text-sm text-muted-foreground">
                 Este canal ainda não está conectado. Quem for conectar entra na conta do Instagram e
                 autoriza o Aura Creative uma única vez. A conta precisa ser profissional (comercial
-                ou criador de conteúdo).
+                ou criador de conteúdo). Autorize somente a conta deste canal.
               </p>
               {canConnect ? (
                 <Button onClick={() => void connect()} loading={busy}>
@@ -125,7 +126,6 @@ export function ChannelConnectionSheet({
                 <dl className="divide-y divide-border">
                   <Row label="Perfil">@{connection.username}</Row>
                   {connection.displayName ? <Row label="Nome">{connection.displayName}</Row> : null}
-                  {connection.accountType ? <Row label="Tipo">{connection.accountType}</Row> : null}
                   {connection.followersCount !== null ? (
                     <Row label="Seguidores">{formatNumber(connection.followersCount)}</Row>
                   ) : null}
@@ -141,19 +141,25 @@ export function ChannelConnectionSheet({
                     <ConnectionBadge status={connection.status} />
                   </Row>
                   <Row label="Conectado em">{formatDateTime(connection.connectedAt)}</Row>
-                  <Row label="Acesso válido até">{formatDateTime(connection.tokenExpiresAt)}</Row>
+                  <Row label="Acesso válido até">
+                    {connection.tokenExpiresAt === null
+                      ? "Sem validade"
+                      : formatDateTime(connection.tokenExpiresAt)}
+                  </Row>
                   {connection.lastErrorCode ? (
                     <Row label="Último problema">
                       {dbErrorMessage({ message: connection.lastErrorCode })}
                     </Row>
                   ) : null}
                   <Row label="Permissões">
-                    {INSTAGRAM_SCOPES.map((scope) => (
-                      <span key={scope} className="block">
-                        {instagramScopeLabels[scope]}:{" "}
-                        {connection.scopes.includes(scope) ? "sim" : "não"}
-                      </span>
-                    ))}
+                    {scopesKnown
+                      ? INSTAGRAM_SCOPES.map((scope) => (
+                          <span key={scope} className="block">
+                            {instagramScopeLabels[scope]}:{" "}
+                            {connection.scopes.includes(scope) ? "sim" : "não"}
+                          </span>
+                        ))
+                      : "Não informadas pelo Instagram"}
                   </Row>
                 </dl>
                 {missingScopes.length > 0 ? (

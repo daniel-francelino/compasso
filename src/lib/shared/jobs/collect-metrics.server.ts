@@ -195,7 +195,7 @@ const collectChannel = async (admin: AdminClient, target: Target): Promise<Colle
 
   const startedAt = nowMs();
   const today = todayInZone(target.timezone);
-  const profile = await getProfile(secret.secret.token);
+  const profile = await getProfile(secret.secret.token, secret.secret.accountId);
   if (!profile.ok) {
     await dropIfLost(admin, target.channel_id, profile.code);
     return { ...result, ok: false };

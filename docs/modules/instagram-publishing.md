@@ -38,7 +38,7 @@ Source: Meta's page [Publish Content using the Instagram Platform](https://devel
 | Types | Feed image, **carousel** (up to 20 images/videos, all cropped to the first item's ratio), **Reels** (`media_type=REELS`), **Stories** (`media_type=STORIES`). Video size, length and codec limits are **not on the page** and must be read from the Reels/Stories reference before phase 3 |
 | Rate limit | 100 API-published posts per rolling 24 hours per account, a carousel counts as one, enforced at `media_publish`. **Meta's own page contradicts itself** (the carousel section says 50). The real quota is read from `GET /<IG_ID>/content_publishing_limit`; the code must read it, never assume |
 | Tokens | **(third party)** short-lived token (1 h) exchanged for a long-lived one (60 days), refreshable only while still valid and at least 24 h old; an expired token needs the person to authorize again |
-| Insights (metrics) | Meta's page [Insights](https://developers.facebook.com/docs/instagram-platform/insights) (read 2026-10-26): permission `instagram_business_manage_insights` with Instagram Login (`instagram_manage_insights` with the Facebook paths); account metrics are read by `period=day`; media metrics by `period=lifetime`; **user-level metrics are kept for up to 90 days**; some metrics are unavailable below 100 followers; an empty set (not zero) is returned when data does not exist; the `story_insights` webhook exists only with Facebook Login. The page is short and names only `impressions`, `reach` and `profile_views`: the **complete metric list, the demographics metrics, the deprecations and the rate limits are in the API reference and were not read**. **(third party)** Meta has been replacing `impressions` with `views` and has limited story metrics to a short window; check before the build |
+| Insights (metrics) | Meta's page [Insights](https://developers.facebook.com/docs/instagram-platform/insights) (read 2026-10-26): permission `instagram_business_manage_insights` with Instagram Login (`instagram_manage_insights` with the Facebook paths); account metrics are read by `period=day`; media metrics by `period=lifetime`; **user-level metrics are kept for up to 90 days**; some metrics are unavailable below 100 followers; an empty set (not zero) is returned when data does not exist; the `story_insights` webhook exists only with Facebook Login. The page is short and names only `impressions`, `reach` and `profile_views`: the **complete metric list, the demographics metrics, the deprecations and the rate limits are in the API reference and were not read**. **(third party)** Meta has been replacing `impressions` with `views` and has limited story metrics to a short window; check before the build **Names checked on 2026-12-27: section 12** |
 | Access level | Standard Access works for accounts the app's own developers/testers manage. Publishing on **client accounts** means Advanced Access: App Review (screencasts per permission) and, **(third party)**, Business Verification |
 
 ## 4. What is needed outside the code (people and accounts)
@@ -47,13 +47,13 @@ These are the long-lead items; start them first, in parallel with development.
 
 | ID | Item | Owner | Notes |
 |---|---|---|---|
-| M1 | **Meta developer account and app** (type Business) with the product "Instagram" and Business Login for Instagram enabled | Agency | Free. Needs a person with a verified Facebook profile |
+| M1 | **Meta developer account and app** (type Business) with the Instagram API with Unified Login and a Facebook Login for Business configuration (its id is `META_CONFIG_ID`) | Agency | Free. Needs a person with a verified Facebook profile |
 | M2 | **Business Verification** of the agency in Meta Business Manager | Agency | Legal documents (CNPJ). Takes days to weeks; required for Advanced Access (third party) |
-| M3 | **App Review** for `instagram_business_content_publish`, `instagram_business_manage_insights` and `instagram_business_basic` (Advanced Access). Ask for **all the scopes the product will use in the first review**, so the client authorizes once and never has to authorize again for metrics. Ask only for what is used (Meta rejects unused permissions) | Agency | Needs: privacy policy URL, terms URL, data-deletion callback or instructions URL, app icon, a screencast of the whole flow, a test account. Review commonly returns once or twice. Until approved, only the app's roles can connect accounts |
+| M3 | **App Review** for `instagram_content_publish`, `instagram_manage_insights` and `instagram_basic` (Advanced Access). Ask for **all the scopes the product will use in the first review**, so the client authorizes once and never has to authorize again for metrics. Ask only for what is used (Meta rejects unused permissions) | Agency | Needs: privacy policy URL, terms URL, data-deletion callback or instructions URL, app icon, a screencast of the whole flow, a test account. Review commonly returns once or twice. Until approved, only the app's roles can connect accounts |
 | M4 | Public **HTTPS pages**: privacy policy, terms of use, data-deletion instructions, and the OAuth **redirect URI** (production domain only; Meta does not accept localhost for live mode) | Agency + dev | Texts in Brazilian Portuguese. Pages live in the `site` space and come from the CMS |
 | M5 | Each client's Instagram account is **professional** and the client person **authorizes the connection** (OAuth screen) or hands the login to the team | Client + team | Onboarding step per brand. A client without a professional account must switch it in Instagram settings (free) |
 | M6 | A scheduler that can run **every few minutes** (section 5.4) | Agency | Vercel Pro, or an external free scheduler |
-| M7 | Secret storage: `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, token encryption key | Dev | Server only, never `VITE_` (SEC-4); entered by a person, never read by the assistant |
+| M7 | Secret storage: `META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID`, `META_REDIRECT_URI`, token encryption key `CHANNEL_TOKEN_KEY` | Dev | Server only, never `VITE_` (SEC-4); entered by a person, never read by the assistant |
 
 Development can start before M2 and M3 finish, using Standard Access on the agency's own test account, but **nothing can go live for a client until M3 is approved.**
 
@@ -63,23 +63,25 @@ Development can start before M2 and M3 finish, using Standard Access on the agen
 
 The channel stays the single place where the account is connected and configured: the card in the tab "Canais" ([channels.md](channels.md)) gets a **connection panel**, opened from the card (an `EditorSheet` section, no new route).
 
-**Connect.** Button "Conectar ao Instagram" starts OAuth (Instagram Login, no Facebook Page) asking for **all the scopes of section 4 (M3) at once**. The callback is a server route that exchanges the code, calls the long-lived exchange, reads the account id, username, account type, name, profile picture and follower count, checks that the account is professional, stores the connection and returns to the tab. The state parameter is signed and single-use (SEC-9). The client is shown Instagram's own screen and authorizes **once**.
+> **2026-12-27:** rewritten for Unified Login (section 13), as built in code. Nothing was run against Meta.
 
-**Store the token (D1).** The long-lived token is stored in `channel_connections`, **encrypted**, and the server **renews it automatically** before it expires. The client is asked again only when renewal is impossible (password change, access revoked in Instagram, 60 days with no renewal, scopes changed). Recommendation: Supabase Vault, or AES-GCM in the server with a key from the environment; decrypted only inside a server-only module that uses the service-role client (SEC-5 list gets one more entry). The token is never returned to the browser, never logged and never put in audit metadata (SEC-4, SEC-12).
+**Connect.** Button "Conectar ao Instagram" opens `facebook.com/dialog/oauth` with the Facebook Login for Business configuration (`client_id`, `config_id`, `redirect_uri` = `META_REDIRECT_URI`, `response_type=code`, `override_default_response_type=true`, `state`; never `scope`, the configuration holds the permissions). The callback page calls a server function that exchanges the code once, lists the accounts granted to the token (`/me/assigned_instagram_accounts`), chooses the channel's account (decision U2: the only one granted, or the only one whose username matches the handle in the channel's name, Instagram URL or external id; otherwise `instagram_account_not_identified` and nothing is stored), reads its username, name and follower count, reads the granted permissions when Meta answers, stores the connection and returns to the tab. The state parameter is signed and expires (SEC-9). The API has no account type field, so the app does not check that the account is professional.
+
+**Store the token (D1).** The Business Integration System User token is stored in `channel_connections`, **encrypted** (AES-256-GCM in the server with `CHANNEL_TOKEN_KEY`), decrypted only inside a server-only module that uses the service-role client (SEC-5). It is never returned to the browser, never logged and never put in audit metadata (SEC-4, SEC-12). The configuration is set to never expire (decision U1) and nothing renews a token; if the code exchange returns `expires_in`, that expiry is stored. The client authorizes again only when the token stops working (access removed, password or permission changes) or its stored expiry passes.
 
 **Configure (what the panel shows and lets the team set):**
 
 | Block | Content |
 |---|---|
-| Account | Username, name, picture, account type, follower count, account id (read from Instagram, read-only); "Atualizar dados" |
-| Connection | Status (`active`, `expiring`, `expired`, `revoked`), connected by and when, token expiry, scopes granted (and which are missing), button "Testar conexão", "Reconectar", "Desconectar" (revokes and deletes the token) |
+| Account | Username, name, follower count (read from Instagram, read-only); "Atualizar dados" |
+| Connection | Status (`active`, `expiring`, `expired`, `revoked`), connected by and when, expiry ("Sem validade" when the token has none), permissions granted and missing ("Não informadas pelo Instagram" when Meta did not say), button "Testar conexão", "Reconectar", "Desconectar" (deletes the token) |
 | Publishing | "Publicar automaticamente" on/off for the channel (the default for new channel rows), today's quota read from `content_publishing_limit`, the lateness window (section 6) |
 | Metrics | "Coletar métricas" on/off (default on), last collection and its result |
 | History | Last connection events and the last failures (codes only) |
 
 Table `channel_connections` (proposal): `channel_id`, `brand_id`, `provider`, `external_account_id`, `username`, `account_type`, `token_encrypted`, `token_expires_at`, `scopes`, `status`, `auto_publish_default`, `collect_metrics`, `connected_by`, `last_refreshed_at`, `last_error_code`; composite foreign key `(channel_id, brand_id)` (DATA-3); RLS with the action and brand scope; **only `status`, `username`, `account_type`, `token_expires_at`, `scopes` and the switches** are returned to the client, through a safe function; one connection per channel and the channel's platform must be `instagram`.
 
-**Refresh job.** A scan renews tokens with 15 days or less left and raises `channel.connection_expiring` (brand owner and the integration owner) only when renewal failed. An expired token fails the next publication and the next metrics collection with a clear message and a notification. The scan also keeps the project active on the free Supabase plan (see the scheduler note in 5.4).
+**Expiry job.** Only for a token that has an expiry: 7 days or less before it, the connection is marked `expiring` once and `channel.connection_expiring` is raised; after it, the connection is marked `expired`. A token with no expiry is never listed; a call that Meta refuses for the token marks the connection `expired`.
 
 ### 5.2 Media preparation
 
@@ -189,7 +191,7 @@ Following the pattern of email ([../standards/base.md](../standards/base.md) sec
 | Phase | Delivers | Depends on | Rough size |
 |---|---|---|---|
 | 0. Preparation | Decisions A1 to A6; items M1 to M7 started; official-source check of limits and video specs | People | Calendar time, not development |
-| 1. Single image post, own account | Connection and configuration panel in the channel (Standard Access), encrypted token storage and automatic renewal, JPEG derivative, `publish-due` job in two phases, statuses, attempts, audit, failure notifications, dashboard block, pgTAP and unit tests with a fake Meta | A1, A2, A4, M1, M4, M6, M7 | The largest step |
+| 1. Single image post, own account | Connection and configuration panel in the channel (Standard Access), encrypted token storage and expiry handling, JPEG derivative, `publish-due` job in two phases, statuses, attempts, audit, failure notifications, dashboard block, pgTAP and unit tests with a fake Meta | A1, A2, A4, M1, M4, M6, M7 | The largest step |
 | 2. Go live for clients | App Review passed, onboarding flow for client accounts, runbook | M2, M3, M5 | Review time |
 | 3. Carousel | Children containers, ordering, ratio rule | Phase 1 | Small |
 | 4. Reels and Stories | Video derivative, longer processing, limits | content-publication.md P3 | Medium |
@@ -221,7 +223,7 @@ All the questions of the proposal were answered on 2026-10-26 by taking the reco
 | A1 | Build now, all phases (the product owner asked for it) |
 | A2 | The trigger is `pg_cron` + `pg_net` every minute (or an external scheduler, or Vercel Pro), with the daily Vercel run only as a backup. **Not wired yet**: until it is, a row published through the daily run only starts at 09:30 UTC and the 6-hour lateness window fails most rows. Automatic publishing is therefore not usable in practice before pending item I5 |
 | A3 | New action `channels.connect` |
-| A4 | Instagram Login (no Facebook Page) |
+| A4 | ~~Instagram Login~~ **Changed 2026-12-27:** Unified Login (`config_id`), no Facebook Page; the agency's app does not offer Instagram Login. Built as in section 13 |
 | A5 | JPEG: not built; the job accepts only JPEG originals (section 5.2) |
 | A6 | The team starts the connection from the channel card; the client logs in on Instagram's own screen |
 | A7 | Lateness window: 6 hours |
@@ -230,6 +232,8 @@ All the questions of the proposal were answered on 2026-10-26 by taking the reco
 | A10 | Metric history is kept without a limit |
 | A11 | Posts made outside Aura Creative are collected; whether the client sees them is chosen per report (block "Melhores posts") |
 | A12 | Free Supabase plan accepted only for development |
+| U1 | 2026-12-27: the token **never expires**. No renewal call; the expiry is optional and stored only when the code exchange returns `expires_in` |
+| U2 | 2026-12-27: **no account picker**. Connect when exactly one account is granted, or exactly one username matches the channel's handle; otherwise refuse |
 | D1 | The access token is stored encrypted in `channel_connections`; disconnecting **deletes** it (a hard delete on purpose: the token must not outlive the connection; the audit events `channel.connected`, `channel.disconnected` and `channel.connection_lost` keep the trace, and the metrics and publication history stays with the channel) |
 
 ## 10. Risks
@@ -254,7 +258,7 @@ All the questions of the proposal were answered on 2026-10-26 by taking the reco
 - [ ] An expired token, an unreachable file and the 24-hour limit each produce the documented state, notification and message.
 - [ ] A cancelled, reopened or rescheduled content is not published at the old time.
 - [ ] The post link, date, status and attempts are visible in the content, the calendar and the dashboard; each publication writes one audit event with ids only.
-- [ ] After one authorization, the connection stays active through at least two automatic token renewals without asking the client again; when renewal is impossible, the panel shows "Reconectar" and the team is notified.
+- [ ] After one authorization, the connection stays active without asking the client again; when the token stops working or its stored expiry passes, the panel shows "Reconectar" and the team is notified.
 - [ ] The channel's connection panel shows the account data, the status and the switches of 5.1; no function returns the token to any role (pgTAP).
 - [ ] (Phase 4b) A connected account gets its history backfilled and then daily account rows, weekly audience rows and post rows at 1 h, 24 h, 7 d and 30 d; a post made outside Aura Creative is indexed; missing data is stored as no row, not zero.
 - [ ] Manual publication still works for every channel and for a failed automatic row.
@@ -274,7 +278,73 @@ All the questions of the proposal were answered on 2026-10-26 by taking the reco
 
 **Not done / not tested:** **no call to Meta was ever made** (the adapter is tested only against a faked `fetch`; response shapes, metric names and parameters come from Meta's public documentation and must be checked, [../pending-external-setup.md](../pending-external-setup.md) I7); no browser pass, no Playwright flow (including the date pickers and the calendar after the dates refactor, and the I11 connection flow against a real Meta account); the JPEG derivative (I8); carousel with video, resumable upload, Stories insights; follows and unfollows and the online-hours audience are not collected (I10); the `pg_cron` trigger and the `pg_net` limits (I5); the portal never saw a published report in a real session.
 
+### 2026-12-27, Unified Login (section 13, steps 1 to 6)
+
+**Migration:** `20261227100000_channel_connection_unified_login.sql` (`token_expires_at` nullable; `channel_connection_store` accepts no expiry; `metrics_collect_targets` includes connections with no expiry; `channel_connections_to_renew` lists a connection once before its expiry and again after it). **Not applied to any remote database.** `channel_connection_renewed` is no longer called and stays until a later contract migration. `database.types.ts` was **not** regenerated: it still types `token_expires_at` as not null (no code reads the table through those types); run `npm run db:types` after the migration is applied.
+
+**Code:** `env.server.ts` (`META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID`, `META_REDIRECT_URI`); `lib/shared/social/` (`instagram.server.ts`, `account-choice.ts`, `graph.server.ts` on `graph.facebook.com/v27.0`, `scopes.ts`, `instagram-insights.server.ts`); `lib/shared/jobs/` (`channel-connections.server.ts` now only handles expiry, `connection-store.server.ts`, `connection-token.server.ts`, `connection-test.server.ts`, `collect-metrics.server.ts`); `/api/cron/publish-due` (the `renewal` key of its answer is now `expiry`); `lib/marketing/channels/` (`connection.functions.ts`, `connection-schemas.ts`); the connection panel; error code `instagram_account_not_identified`. **Tests:** Vitest `account-choice`, `instagram.server`; pgTAP `26_channel_connections`.
+
+**Decisions taken while building:** `expires_in` absent or `0` is stored as no expiry; the account list follows up to 5 pages; the permissions of `GET /me/permissions` are stored only when the answer includes `instagram_basic`, otherwise none is stored and the panel says they were not informed (the connection never fails because of this call); the account type is no longer read or shown (the column stays, always empty for new connections).
+
+**Metric names** (checked on 2026-12-27 against Meta's [account insights](https://developers.facebook.com/docs/instagram-platform/api-reference/instagram-user/insights) and [media insights](https://developers.facebook.com/docs/instagram-platform/reference/instagram-media/insights) references): the account metrics exist with `period=day` and `metric_type=total_value`; the media metric for saves is `saved`, not `saves`, and was **fixed**. Not changed and to check on a real account: several media metrics do not apply to Stories (`likes`, `comments`, `saved`), so story post metrics are likely refused; whether `follower_demographics` needs `timeframe`; the call without `period` for media.
+
+**Validation performed:** `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test`, `npm run db:verify`, `npm run check:consistency`, `npm run check:docs` (results in the delivery report). Build not run and e2e not written, by owner decision (resources).
+
+**Not proven:** no call to Meta was made. The authorization screen and its `state` and `override_default_response_type`, the shape of the code exchange, the account list, profile, permissions, publishing and insights calls, whether `appsecret_proof` is required, and the screens in a browser (section 13.5).
+
+## 13. Plan: move the connection to Unified Login (2026-12-27)
+
+**Decision (replaces A4):** the Instagram connection uses the **Instagram API with Unified Login** (Facebook Login for Business with `config_id`, host `graph.facebook.com`). Reason: the agency's Meta app only offers Unified Login; the "API setup with Instagram login" page does not exist for it. **Built in code on 2026-12-27** (section 12); never run against Meta.
+
+### 13.1 What changes
+
+| Topic | Before (Instagram Login) | Now |
+|---|---|---|
+| Variables | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | `META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID`, `META_REDIRECT_URI`; `CHANNEL_TOKEN_KEY` stays |
+| Authorization | `instagram.com/oauth/authorize` with `scope` | `facebook.com/dialog/oauth` with `client_id`, `config_id`, `redirect_uri`, `response_type=code`, `override_default_response_type=true`, `state`; no `scope` |
+| Code exchange | two calls (short then long-lived token) | one call, `GET graph.facebook.com/<version>/oauth/access_token` |
+| Token | Instagram user token, 60 days, refreshed | Business Integration System User token; expiry set in the Meta configuration (decision U1) |
+| Account | `/me` | `/me/assigned_instagram_accounts`, then `/<IG_ID>?fields=username,name,followers_count`; no account type field |
+| Permissions | `instagram_business_*` | `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights` |
+| Publishing and insights | `graph.instagram.com/v23.0` | `graph.facebook.com/v27.0`, same endpoints |
+
+Kept as is: the channel screens and actions, the encrypted token, the two-phase publishing job, attempts, notifications, audit actions and the metrics tables.
+
+### 13.2 Decisions (confirmed by the product owner on 2026-12-27)
+
+| ID | Question | Decision | Cost of the alternative |
+|---|---|---|---|
+| U1 | Token expiry in the Meta configuration | **Never expires.** No renewal call; the expiry is nullable and stored only if the exchange returns `expires_in`. The token is still deleted on disconnect, and a failed call marks the connection expired | 60 days: renewal calls `system_user_access_tokens`, which needs the extra permission `business_management` (one more App Review item) and `appsecret_proof` |
+| U2 | The client authorizes more than one Instagram account | **No picker.** Connect when exactly one account is granted, or exactly one username matches the channel's handle (name, Instagram URL or external id); otherwise refuse and ask to authorize only the channel's account | A picker needs somewhere to hold the token between the two steps (new table) and a new screen |
+
+### 13.3 Steps (all built on 2026-12-27)
+
+1. **Configuration.** `env.server.ts` reads the `META_*` variables; `META_REDIRECT_URI` is the redirect URI. `.env.example` must list them without values and drop the `INSTAGRAM_*` ones (**pending, edited by a person**).
+2. **Adapter.** `lib/shared/social/`: `instagram.server.ts` (authorization URL, code exchange, account list and profile), `graph.server.ts` (host and version), `scopes.ts`. Unit tests with a faked `fetch`.
+3. **Connection.** `connection.functions.ts` applies U2; new error code for "no single account" added to the registry first.
+4. **Expiry (U1).** Forward migration: `token_expires_at` nullable and accepted as null by `channel_connection_store`; `connection-schemas.ts` and the connection panel show "Sem validade"; `channel-connections.server.ts` stops calling a refresh. pgTAP 26 updated.
+5. **Metrics.** Check every metric name of `instagram-insights.server.ts` against v27.0.
+6. **Documents.** `data-model.md`, `functions.md`, `error-codes.md`, section 5 of this document.
+
+Out of this plan, after it: "Publicar agora" accepting unapproved content, the publishing section hidden when the channel is not connected, the JPEG derivative and the one-minute trigger (I5).
+
+### 13.4 Needed from people
+
+- Meta configuration: permissions `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights` (no messages, comments or ads); token type system user; expiry per U1; label "Instagram Login Compatible" if clients should log in with Instagram.
+- Redirect URL `<SITE_URL>/admin/marketing/instagram/callback` saved in the app.
+- A test Instagram account that is Business or Creator, inside a business portfolio that the tester fully controls.
+- Advanced Access (including `public_profile`) and App Review before any client connects.
+
+### 13.5 Not documented by Meta in the pages read (2026-12-27), check on the first real connection
+
+The response of the code exchange (and whether it has `expires_in`), `state` and `override_default_response_type` in the server-side URL, how to read the granted permissions, whether `appsecret_proof` is required on ordinary calls, and the publishing limit (the same page says 100 and 50 per day).
+
+### 13.6 Proof
+
+`lint`, `typecheck`, `format:check`, `test`, `db:verify`, `check:consistency`, `check:docs`. Build not run and e2e not written, by owner decision (resources). **Only a real connection can prove the flow.**
+
 ## Sources
 
+- Meta, Unified Login: [authentication](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication), [get started](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started), [permissions](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/permissions) and [Facebook Login for Business](https://developers.facebook.com/docs/facebook-login/facebook-login-for-business/) (read 2026-12-27).
 - Meta, [Publish Content using the Instagram Platform](https://developers.facebook.com/docs/instagram-platform/content-publishing/) (read 2026-10-26).
 - Third party, for tokens, access levels and the 100-post quota discrepancy: [Instagram API 100-Post Limit](https://social-api.ai/blog/instagram-accounts-are-limited-to-100-api-published-posts), [Instagram Official APIs reference (April 2026)](https://gist.github.com/jameschapman2c/65eff9f54a2d350b17a6ce5127b9fe42), [Instagram Graph API production guide](https://bundle.social/blog/instagram-graph-api).

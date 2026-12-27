@@ -12,7 +12,7 @@ const secretSchema = z.object({
   brand_id: z.string().uuid(),
   external_account_id: z.string().min(1),
   token_encrypted: z.string().min(1),
-  token_expires_at: z.string(),
+  token_expires_at: z.string().nullable(),
   status: z.string(),
   collect_metrics: z.boolean(),
 });
@@ -22,7 +22,7 @@ export type ConnectionSecret = {
   brandId: string;
   accountId: string;
   token: string;
-  expiresAt: string;
+  expiresAt: string | null;
   collectMetrics: boolean;
 };
 

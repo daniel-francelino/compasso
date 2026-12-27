@@ -25,12 +25,12 @@ export const POST_METRICS: Record<string, string> = {
   views: "views",
   likes: "likes",
   comments: "comments",
-  saves: "saves",
+  saved: "saves",
   shares: "shares",
   total_interactions: "interactions",
 };
 
-const FALLBACK_POST_METRICS = ["reach", "likes", "comments", "saves", "shares"];
+const FALLBACK_POST_METRICS = ["reach", "likes", "comments", "saved", "shares"];
 
 const insightsSchema = z.object({
   data: z.array(

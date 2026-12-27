@@ -14,15 +14,16 @@ import {
 import { Action } from "@/lib/shared/auth/actions";
 import { requireActionServer } from "@/lib/shared/auth/server-guards.server";
 import { instagramConfig } from "@/lib/shared/env.server";
-import { AppRoute } from "@/lib/shared/routes";
 import { type Result, denied, fail, invalid, parseOutput } from "@/lib/shared/server-utils";
 import { storeConnection } from "@/lib/shared/jobs/connection-store.server";
 import { probeConnection } from "@/lib/shared/jobs/connection-test.server";
-import { siteOrigin } from "@/lib/shared/site-url.server";
+import { channelHandles, chooseAccount } from "@/lib/shared/social/account-choice";
 import {
   exchangeCode,
+  getGrantedScopes,
   getProfile,
   instagramAuthorizeUrl,
+  listAccounts,
 } from "@/lib/shared/social/instagram.server";
 import { signState, verifyState } from "@/lib/shared/social/oauth-state.server";
 import { encryptToken } from "@/lib/shared/social/token-crypto.server";
@@ -55,8 +56,7 @@ export const startInstagramConnection = createServerFn({ method: "POST" })
     const config = instagramConfig();
     if (config === null) return invalid(NOT_CONFIGURED);
     const state = signState({ channelId: data.channelId, userId: caller.userId }, config.appSecret);
-    const redirectUri = `${siteOrigin()}${AppRoute.InstagramCallback}`;
-    return { ok: true, url: instagramAuthorizeUrl(config, redirectUri, state) };
+    return { ok: true, url: instagramAuthorizeUrl(config, state) };
   });
 
 export const completeInstagramConnection = createServerFn({ method: "POST" })
@@ -69,10 +69,27 @@ export const completeInstagramConnection = createServerFn({ method: "POST" })
     const state = verifyState(data.state, config.appSecret);
     if (state === null || state.userId !== caller.userId) return invalid(EXPIRED_LINK);
 
-    const redirectUri = `${siteOrigin()}${AppRoute.InstagramCallback}`;
-    const exchanged = await exchangeCode(config, redirectUri, data.code);
+    const { data: channel, error } = await caller.supabase
+      .from("channels")
+      .select("profile_name, profile_url, external_id")
+      .eq("id", state.channelId)
+      .maybeSingle();
+    if (error) return fail(error);
+    if (channel === null) return fail({ message: "not_found" });
+    const exchanged = await exchangeCode(config, data.code);
     if (!exchanged.ok) return invalid(REFUSED);
-    const profile = await getProfile(exchanged.data.token);
+    const accounts = await listAccounts(exchanged.data.token);
+    if (!accounts.ok) return invalid(REFUSED);
+    const account = chooseAccount(
+      accounts.data,
+      channelHandles({
+        profileName: channel.profile_name,
+        profileUrl: channel.profile_url,
+        externalId: channel.external_id,
+      }),
+    );
+    if (account === null) return fail({ message: "instagram_account_not_identified" });
+    const profile = await getProfile(exchanged.data.token, account.id);
     if (!profile.ok) return invalid(REFUSED);
     const sealed = encryptToken(exchanged.data.token, config.tokenKey);
     if (sealed === null) return invalid(NOT_CONFIGURED);
@@ -83,11 +100,10 @@ export const completeInstagramConnection = createServerFn({ method: "POST" })
       accountId: profile.data.accountId,
       username: profile.data.username,
       displayName: profile.data.displayName,
-      accountType: profile.data.accountType,
       followersCount: profile.data.followersCount,
       tokenEncrypted: sealed,
       expiresAt: exchanged.data.expiresAt,
-      scopes: exchanged.data.scopes,
+      scopes: await getGrantedScopes(exchanged.data.token),
     });
   });
 
