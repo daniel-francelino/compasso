@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
+import { MetricKey } from "@/lib/shared/enums";
 import { formatDate, formatNumber, formatPercent } from "@/lib/shared/format";
 import { standingLabels, standingOf } from "@/lib/shared/metrics/comparison";
 import { engagementRate } from "@/lib/shared/metrics/compute";
 import type { TopPost } from "@/lib/shared/metrics/dto";
-import { postFormatKey, singularFormatLabels } from "@/lib/shared/metrics/insights";
+import { isStory, postFormatKey, singularFormatLabels } from "@/lib/shared/metrics/insights";
 import { type PostRanking, postRankingLabels } from "@/lib/shared/metrics/ranking";
 import { MetricsViewer } from "@/lib/shared/metrics/report";
 
@@ -13,6 +14,13 @@ type Context = {
   rankBy: PostRanking;
   viewer: MetricsViewer;
 };
+
+const storyFacts: { key: MetricKey; label: string }[] = [
+  { key: MetricKey.Replies, label: "Respostas" },
+  { key: MetricKey.Navigation, label: "Navegações" },
+  { key: MetricKey.Follows, label: "Novos seguidores" },
+  { key: MetricKey.ProfileViews, label: "Visitas ao perfil" },
+];
 
 function PostOrigin({ post, viewer }: { post: TopPost; viewer: MetricsViewer }) {
   if (post.item_title && viewer === MetricsViewer.Team && post.item_id) {
@@ -45,6 +53,16 @@ function PostFacts({ post, zone, viewer }: { post: TopPost } & Omit<Context, "ra
         {formatDate(post.posted_at, zone)} · {singularFormatLabels[format] ?? format}
       </span>
       {rate === null ? null : <span>Engajamento: {formatPercent(rate, 1)}</span>}
+      {isStory(post)
+        ? storyFacts.map(({ key, label }) => {
+            const value = post.metrics[key];
+            return value === undefined ? null : (
+              <span key={key}>
+                {label}: {formatNumber(value)}
+              </span>
+            );
+          })
+        : null}
       <PostOrigin post={post} viewer={viewer} />
       {post.permalink ? (
         <a
@@ -61,29 +79,23 @@ function PostFacts({ post, zone, viewer }: { post: TopPost } & Omit<Context, "ra
   );
 }
 
-const Caption = ({ post }: { post: TopPost }) => post.caption_excerpt?.trim() || "Post sem legenda";
+const Caption = ({ post }: { post: TopPost }) =>
+  post.caption_excerpt?.trim() || (isStory(post) ? "Story sem legenda" : "Post sem legenda");
 
-export function TopPosts({ posts, zone, rankBy, viewer }: Context & { posts: TopPost[] }) {
-  const ranked = posts.filter((post) => !post.measuring && post.metrics[rankBy] !== undefined);
-  const measuring = viewer === MetricsViewer.Team ? posts.filter((post) => post.measuring) : [];
-  const typical = ranked[0]?.typical ?? null;
-  const top = Math.max(0, ...ranked.map((post) => post.metrics[rankBy] ?? 0)) || 1;
+function RankedPosts({ posts, zone, rankBy, viewer }: Context & { posts: TopPost[] }) {
+  const typical = posts[0]?.typical ?? null;
+  const top = Math.max(0, ...posts.map((post) => post.metrics[rankBy] ?? 0)) || 1;
   const metric = postRankingLabels[rankBy].toLowerCase();
   return (
-    <div className="space-y-3">
+    <>
       {typical === null ? null : (
         <p className="text-sm text-muted-foreground">
-          Resultado típico do período ({metric}): {formatNumber(typical)}. Metade dos posts ficou
-          acima e metade abaixo.
+          Resultado típico do período ({metric}): {formatNumber(typical)}. Metade ficou acima e
+          metade abaixo.
         </p>
       )}
-      {ranked.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Nenhum post com 7 dias ou mais para classificar neste período.
-        </p>
-      ) : null}
       <ol className="space-y-3">
-        {ranked.map((post, index) => {
+        {posts.map((post, index) => {
           const value = post.metrics[rankBy] ?? 0;
           const standing = standingOf(value, typical);
           return (
@@ -113,11 +125,36 @@ export function TopPosts({ posts, zone, rankBy, viewer }: Context & { posts: Top
           );
         })}
       </ol>
+    </>
+  );
+}
+
+export function TopPosts({ posts, zone, rankBy, viewer }: Context & { posts: TopPost[] }) {
+  const ranked = posts.filter((post) => !post.measuring && post.metrics[rankBy] !== undefined);
+  const feed = ranked.filter((post) => !isStory(post));
+  const stories = ranked.filter(isStory);
+  const measuring = viewer === MetricsViewer.Team ? posts.filter((post) => post.measuring) : [];
+  return (
+    <div className="space-y-3">
+      {ranked.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Nenhum post com 7 dias ou mais, nem story encerrado, para classificar neste período.
+        </p>
+      ) : null}
+      {feed.length > 0 ? (
+        <RankedPosts posts={feed} zone={zone} rankBy={rankBy} viewer={viewer} />
+      ) : null}
+      {stories.length > 0 ? (
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold text-foreground">Stories</h3>
+          <RankedPosts posts={stories} zone={zone} rankBy={rankBy} viewer={viewer} />
+        </div>
+      ) : null}
       {measuring.length > 0 ? (
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-foreground">Ainda medindo</h3>
           <p className="text-xs text-muted-foreground">
-            Posts com menos de 7 dias ainda estão crescendo e não entram na classificação.
+            Posts com menos de 7 dias e stories ainda no ar não entram na classificação.
           </p>
           <ul className="space-y-2">
             {measuring.map((post) => (

@@ -1,6 +1,6 @@
 begin;
 
-select plan(79);
+select plan(78);
 
 create function pg_temp.act_as(p_user uuid) returns void language plpgsql as $$
 begin

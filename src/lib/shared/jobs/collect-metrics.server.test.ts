@@ -72,7 +72,9 @@ const meta = (answer: (url: URL) => Answer) => {
 const refusal: Answer = { status: 400, body: { error: { code: 100, message: "bad metric" } } };
 
 const healthy = (url: URL): Answer => {
-  if (url.pathname.endsWith("/media")) return { body: { data: [] } };
+  if (url.pathname.endsWith("/media") || url.pathname.endsWith("/stories")) {
+    return { body: { data: [] } };
+  }
   const names = (url.searchParams.get("metric") ?? "").split(",");
   return { body: { data: names.map((name) => ({ name, total_value: { value: 1 } })) } };
 };
@@ -109,7 +111,7 @@ describe("runCollectMetrics", () => {
 
   it("stops at the time budget", async () => {
     meta((url) => {
-      vi.setSystemTime(Date.now() + 9000);
+      if (url.pathname.endsWith("/insights")) vi.setSystemTime(Date.now() + 9000);
       return healthy(url);
     });
     const db = database(3, true);
@@ -213,6 +215,67 @@ describe("runCollectMetrics", () => {
       expect(db.callsOf("metrics_collection_done")).toEqual([]);
     },
   );
+
+  const withStory = (url: URL): Answer =>
+    url.pathname.endsWith("/stories")
+      ? {
+          body: {
+            data: [{ id: "s1", media_type: "IMAGE", timestamp: "2026-12-28T10:00:00+0000" }],
+          },
+        }
+      : healthy(url);
+
+  it("reads the live stories and keeps the reading as the story measurement", async () => {
+    const asked = meta((url) => {
+      if (!url.pathname.includes("/s1/")) return withStory(url);
+      const names = (url.searchParams.get("metric") ?? "").split(",");
+      return { body: { data: names.map((name) => ({ name, values: [{ value: 3 }] })) } };
+    });
+    const db = database(1, true);
+
+    await runCollectMetrics(db.connect);
+
+    const insights = asked.find((url) => url.pathname.includes("/s1/"));
+    expect(insights?.searchParams.get("metric")).toBe(
+      "reach,views,replies,shares,total_interactions,navigation,follows,profile_visits",
+    );
+    expect(db.callsOf("metrics_store_media")[0]?.["p_rows"]).toEqual([
+      expect.objectContaining({ external_media_id: "s1", product_type: "STORY" }),
+    ]);
+    expect(db.callsOf("metrics_store_post")).toEqual([
+      {
+        p_channel: "c",
+        p_external: "s1",
+        p_bucket: "story_final",
+        p_metrics: expect.objectContaining({ replies: 3, navigation: 3, profile_views: 3 }),
+      },
+    ]);
+  });
+
+  it("does not treat a story with too few viewers as a denied access", async () => {
+    const asked = meta((url) =>
+      url.pathname.includes("/s1/")
+        ? {
+            status: 400,
+            body: {
+              error: {
+                code: 10,
+                message: "(#10) Not enough viewers for the media to show insights",
+              },
+            },
+          }
+        : withStory(url),
+    );
+    const db = database(1, true);
+
+    const result = await runCollectMetrics(db.connect);
+
+    expect(result).toMatchObject({ ok: true, failed: 0 });
+    expect(asked.filter((url) => url.pathname.includes("/s1/"))).toHaveLength(1);
+    expect(db.callsOf("metrics_store_post")).toEqual([]);
+    expect(db.callsOf("metrics_collection_note")).toEqual([{ p_channel: uuid(1), p_error: null }]);
+    expect(db.callsOf("metrics_collection_done")).toHaveLength(1);
+  });
 
   it("stores nothing and retries later when Meta does not answer", async () => {
     meta((url) => (url.pathname.endsWith("/insights") ? { status: 500, body: {} } : healthy(url)));

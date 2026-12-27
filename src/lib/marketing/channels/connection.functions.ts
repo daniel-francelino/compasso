@@ -14,6 +14,7 @@ import {
 import { Action } from "@/lib/shared/auth/actions";
 import { requireActionServer } from "@/lib/shared/auth/server-guards.server";
 import { instagramConfig } from "@/lib/shared/env.server";
+import { logInfo } from "@/lib/shared/logger";
 import { type Result, denied, fail, invalid, parseOutput } from "@/lib/shared/server-utils";
 import { type StoredAccount, storeConnection } from "@/lib/shared/jobs/connection-store.server";
 import { probeConnection } from "@/lib/shared/jobs/connection-test.server";
@@ -31,6 +32,10 @@ import { encryptToken } from "@/lib/shared/social/token-crypto.server";
 const NOT_CONFIGURED = "A integração com o Instagram ainda não foi configurada.";
 const EXPIRED_LINK = "Este pedido de conexão expirou. Tente conectar de novo.";
 const REFUSED = "O Instagram não autorizou a conexão. Tente de novo.";
+
+const logConnectStep = (step: string, outcome: string): void => {
+  logInfo(`instagram connect: step=${step} ${outcome}`);
+};
 
 const listSchema = z.object({ connections: z.array(connectionRowSchema) });
 const listedSchema = z.array(z.object({ channel_id: z.string() }));

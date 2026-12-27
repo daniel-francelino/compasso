@@ -44,6 +44,8 @@ export const postFormatKey = (post: TopPost): string =>
     ? post.product_type
     : post.media_type;
 
+export const isStory = (post: TopPost): boolean => postFormatKey(post) === "STORY";
+
 const leadersOf = (rows: BreakdownRow[]): [BreakdownRow, BreakdownRow] | null => {
   const [best, second] = comparableGroups(rows);
   if (best === undefined || second === undefined || medianOf(best) <= 0) return null;
@@ -78,7 +80,9 @@ export const bestPostOf = (
   by: string,
   timeZone: string,
 ): HighlightInput["bestPost"] => {
-  const best = posts.find((post) => !(post.measuring ?? !isMeasured(post.posted_at)));
+  const best = posts.find(
+    (post) => !isStory(post) && !(post.measuring ?? !isMeasured(post.posted_at)),
+  );
   const value = best?.metrics[by];
   if (best === undefined || value === undefined || value <= 0) return null;
   return {
